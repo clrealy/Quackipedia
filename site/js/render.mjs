@@ -108,6 +108,7 @@ export function toMarkup(el) {
     if (n.localName === 'br') return '\n';
     if (!t.trim()) return t;
     if (n.localName === 'a') {
+      if (n.classList.contains('q-ext')) return `[${t}](${n.getAttribute('href')})`;
       const q = new URLSearchParams((n.getAttribute('href') || '').replace(/^[^?]*\?/, '')).get('p');
       if (!q || t.includes('[')) return t;
       const title = q.replace(/_/g, ' ');
@@ -122,7 +123,7 @@ export function toMarkup(el) {
 /** One line of markup -> nodes. `refs` has the part's own [1]s. */
 export function inline(text, refs = new Map()) {
   const out = document.createDocumentFragment();
-  const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|\*\*([^\n]+?)\*\*(?!\*)|\*([^*\n]+?)\*|(\[(?:\d{1,3}|[a-z]|note \d+)\])|(\n)/g;
+  const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|\*\*([^\n]+?)\*\*(?!\*)|\*([^*\n]+?)\*|(\[(?:\d{1,3}|[a-z]|note \d+)\])|(\n)|\[([^\][\n]+)\]\((https?:\/\/[^\s()<>"]+)\)/g;
   let at = 0;
   for (const m of text.matchAll(re)) {
     out.append(text.slice(at, m.index));
@@ -131,6 +132,7 @@ export function inline(text, refs = new Map()) {
     else if (m[3]) out.append(h('b', {}, inline(m[3], refs)));
     else if (m[4]) out.append(h('i', {}, inline(m[4], refs)));
     else if (m[5]) out.append(refs.get(m[5])?.cloneNode(true) || h('sup', { class: 'reference' }, m[5]));
+    else if (m[8]) out.append(h('a', { href: m[8], class: 'q-ext', rel: 'noopener nofollow ugc', target: '_blank' }, inline(m[7], refs)));
     else out.append(h('br'));
   }
   out.append(text.slice(at));

@@ -158,7 +158,7 @@ function flag(say, why, save, go = () => send(save, say)) {
   say.replaceChildren(why, ...(badSave(save, list, true) ? [] : [' ', h('button', { type: 'button', class: 'q-plain', onclick: () => { say.textContent = ''; go(); } }, 'It\'s a mistake, ask anyway')]));
 }
 
-const help = () => h('p', { class: 'q-note' }, h('code', {}, '[[Duck]]'), ' links to a page, ', h('code', {}, '**bold**'), ', ', h('code', {}, '*italic*'), ', ', h('code', {}, '## Heading'), ' on its own line. A blank line starts a new paragraph.');
+const help = () => h('p', { class: 'q-note' }, h('code', {}, '[[Duck]]'), ' links to a page, ', h('code', {}, '[words](https://site.com)'), ' to a website, ', h('code', {}, '**bold**'), ', ', h('code', {}, '*italic*'), ', ', h('code', {}, '## Heading'), ' on its own line. A blank line starts a new paragraph.');
 
 async function search(q) {
   q = q.trim();
@@ -302,7 +302,7 @@ function send(save, say) {
   const link = h('a', { class: 'q-go', href: long ? url('') : url(body), target: '_blank', rel: 'noopener' }, 'Open GitHub');
   const kids = [h('h2', {}, 'One more step'),
     h('p', {}, 'Edits are saved with GitHub, so you need an account there. ', long ? 'This one\'s big: copy it, open GitHub and paste it in the big box. Then press Create.' : 'It\'s all filled in already, just press Create.'),
-    ...(slow ? [h('p', {}, flagged ? 'The bot will say no first. If the owner says ok, it goes in.' : 'Edits to this page get a look before they show up.')] : [])];
+    ...(slow ? [h('p', {}, flagged ? 'Unless this is your site, the bot says no first and the owner has to say ok.' : 'Edits to this page get a look before they show up.')] : [])];
   if (long) {
     const area = h('textarea', { rows: 5, readonly: true, 'aria-label': 'Your edit' });
     area.value = body;

@@ -99,3 +99,4 @@ dialog{border:1px solid var(--edge);border-radius:2px;background:var(--page);col
 }
 .q-seen{border:1px solid var(--edge);background:var(--head);padding:8px 12px!important}
 .q-write label{display:block;font-weight:bold;margin:12px 0 4px}.q-look{border:1px dashed var(--edge);padding:4px 14px;margin-top:14px}
+.q-ext::after{content:"↗";font-size:.8em;margin-left:2px}

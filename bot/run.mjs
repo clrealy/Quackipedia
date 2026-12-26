@@ -69,7 +69,7 @@ async function judge(issue, crowded, force = false) {
   const save = readSave(issue.body);
   if (!save) return { no: 'I couldn\'t find an edit in this issue. Use the edit button on the site, it fills this in for you.' };
   save.page = cleanTitle(save.page);
-  const bad = badSave(save, list, force);
+  const bad = badSave(save, list, trusted);
   if (bad) return { no: bad };
   const path = () => `edits/${slug(save.page)}.json`;
   const read = () => fs.existsSync(path()) ? JSON.parse(fs.readFileSync(path(), 'utf8')) : null;
