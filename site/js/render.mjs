@@ -88,7 +88,7 @@ const EDITABLE = 'p,h2,h3,h4,h5,li,dd,dt,figcaption,caption,blockquote,.infobox 
 export function parts(root) {
   const seen = new Map(), out = [];
   for (const el of root.querySelectorAll(EDITABLE)) {
-    if (el.closest('.references, .reflist') || el.querySelector('img,table,ul,ol,dl,p,div,figure') || el.parentElement.closest('p,li>p')) continue;
+    if (el.querySelector('img,table,ul,ol,dl,p,div,figure') || el.parentElement.closest('p,li>p')) continue;
     const was = words(el);
     if (!was) continue;
     const n = seen.get(was) || 0;
