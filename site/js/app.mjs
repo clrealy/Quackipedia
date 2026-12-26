@@ -25,7 +25,8 @@ function footer(title, theirs) {
   foot.replaceChildren(h('p', {},
     ...(theirs ? ['Remixed from ', h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')), rel: 'noopener' }, 'the Wikipedia article'), ' by ', h('a', { href: 'https://en.wikipedia.org/w/index.php?action=history&title=' + encodeURIComponent(title), rel: 'noopener' }, 'its authors'), '. '] : []),
     'Text is ', h('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', rel: 'noopener license' }, 'CC BY-SA 4.0'), '. ',
-    'Nothing here is true. ', h('a', { href: git('') }, 'Source')));
+    'Nothing here is true.'),
+    h('p', {}, 'Made by clearly124. Thanks to Linus Torvalds for Git, which is where every edit lives. ', h('a', { href: git('') }, 'Source')));
 }
 
 // ---- pages ------------------------------------------------------------

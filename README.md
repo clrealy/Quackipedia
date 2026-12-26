@@ -39,3 +39,10 @@ Tests: `node --test test/*.test.mjs`
 ## License of the text
 
 Articles are remixed from Wikipedia and are CC BY-SA 4.0, edits included. By saving an edit you agree to that. Pictures have their own licenses: click one to see it.
+
+## Credits
+
+- Made by clearly124
+- The authors of Wikipedia, for the articles
+- Linus Torvalds, for Git. Every edit here is a commit
+- John, for soap
