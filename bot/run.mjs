@@ -89,7 +89,7 @@ async function judge(issue, crowded, force = false) {
   // Websites that weren't on the page already get checked.
   if (!force) {
     const had = new Set(links(JSON.stringify(file || {}).replace(/\\"/g, '"')));
-    const fresh = links([save.text, ...(save.edits || []).map(e => e.now)].join('\n')).filter(l => !had.has(l));
+    const fresh = links([save.text, ...(save.edits || []).map(e => e.now), ...(save.facts || []).flat()].join('\n')).filter(l => !had.has(l));
     if (fresh.length > 5) return { no: 'That\'s a lot of links. 5 at a time is the most.' };
     for (const l of fresh) {
       const r = await scan(l);

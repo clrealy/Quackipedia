@@ -128,6 +128,15 @@ export function badSave(save, list, force = false) {
     if (save.name.length > 150) return 'That title is too long.';
     const n = badText(save.name, save.page, list, force);
     if (n) return n;
+    if (save.edits === undefined && save.facts === undefined) return '';
+  }
+  // The info box of a page of ours: the whole new one, and what it was.
+  if (save.facts !== undefined) {
+    const ok = f => Array.isArray(f) && f.length <= 40 && f.every(r => Array.isArray(r) && r.length === 2 && r.every(c => typeof c === 'string' && c.length <= 500));
+    if (!ok(save.facts) || !ok(save.had)) return 'That info box is broken. Try it again from the site.';
+    if (!save.facts.every(r => r[0].trim())) return 'Every row in the box needs a name.';
+    const all = f => f.flat().join('\n'), b = badText(all(save.facts), all(save.had), list, force);
+    if (b) return b;
     if (save.edits === undefined) return '';
   }
   if (!Array.isArray(save.edits) || !save.edits.length) return 'Nothing was changed.';
@@ -160,6 +169,12 @@ export function merge(file, save) {
   if (save.name !== undefined) {
     const { name, ...rest } = file || { title: save.page, edits: [] };
     file = squash(save.name) === save.page ? rest : { title: rest.title, name: squash(save.name), ...rest };
+  }
+  if (save.facts !== undefined) {
+    if (file?.text === undefined) return 'That page doesn\'t have an info box like that.';
+    if (JSON.stringify(file.facts || []) !== JSON.stringify(save.had)) return 'Somebody changed the info box while you were editing. Reload the page and try again.';
+    const { title, name, facts, ...rest } = file;
+    file = { title, ...(name ? { name } : {}), ...(save.facts.length ? { facts: save.facts } : {}), ...rest };
   }
   const changes = save.edits || [];
   if (file?.text !== undefined) {

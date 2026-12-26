@@ -172,14 +172,23 @@ function ownPart(text) {
   return m ? h(m[1].length === 2 ? 'h2' : 'h3', { id: squash(m[2]).replace(/ /g, '_').replace(/^q-/i, '') }, inline(m[2])) : h('p', {}, inline(text));
 }
 
+/** The info box of a page of ours, and its cells for editing. */
+export function factBox(title, facts) {
+  const body = h('tbody', {}, h('tr', {}, h('th', { colspan: 2, class: 'infobox-above' }, title))), cells = [];
+  for (const row of facts) {
+    const els = [h('th', {}, inline(row[0])), h('td', {}, inline(row[1] || '\u00a0'))];
+    els.forEach((el, col) => cells.push({ el, row, col, fact: true }));
+    body.append(h('tr', {}, ...els));
+  }
+  return { box: h('table', { class: 'infobox' }, body), cells };
+}
+
 /** A page of ours (edits/x.json with `text`) -> nodes + its editable parts. */
 export function own(page) {
   const out = h('div'), list = [], seen = new Map();
-  if (page.facts) {
-    const box = h('table', { class: 'infobox' }), body = h('tbody');
-    body.append(h('tr', {}, h('th', { colspan: 2, class: 'infobox-above' }, page.title)));
-    for (const [k, v] of page.facts || []) body.append(h('tr', {}, h('th', {}, k), h('td', {}, v)));
-    box.append(body); out.append(box);
+  if (page.facts?.length) {
+    const f = factBox(page.name || page.title, page.facts);
+    out.append(f.box); list.push(...f.cells);
   }
   for (const was of page.text.split(/\n{2,}/)) {
     const el = h('div', { class: 'q-part' }, ownPart(was));

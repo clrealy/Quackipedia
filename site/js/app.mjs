@@ -1,6 +1,6 @@
 import { MAX_EDITS, badSave, badTitle, cleanTitle, offLimits, slug } from './common.mjs';
 import list from './words.mjs';
-import { apply, clean, h, href, own, parts, toMarkup } from './render.mjs';
+import { apply, clean, factBox, h, href, own, parts, toMarkup } from './render.mjs';
 
 const WIKI = 'https://en.wikipedia.org/w/api.php';
 const $ = id => document.getElementById(id);
@@ -72,7 +72,7 @@ async function article(want) {
     }
   }
   locked = index.locked.includes(title);
-  page = { title, touchy, own: !!hit?.own, list: items };
+  page = { title, touchy, body, name: hit?.name || title, facts: edits?.facts || [], had: (edits?.facts || []).map(r => [...r]), own: !!hit?.own, list: items };
 
   body.className = 'q-body';
   const past = git(`commits/main/edits/${slug(title)}.json`);
@@ -241,6 +241,7 @@ function startEdit() {
   $('q-tabs').firstChild.className = '';
   $('q-edit').parentNode.className = 'q-on';
   page.list.forEach(mark);
+  main.append(tools());
   const hit = e => {
     if (e.target.closest('.q-box')) return;
     const el = e.target.closest('.q-can');
@@ -254,12 +255,36 @@ function startEdit() {
   drawBar();
 }
 
+/** For pages of ours: a box, when there isn't one yet. */
+function tools() {
+  if (!page.own || page.facts.length) return '';
+  return h('p', {}, h('button', { type: 'button', class: 'q-plain', onclick: e => {
+    if (opened && !opened.finish()) return;
+    e.target.parentNode.remove();
+    const row = ['Species', ''];
+    page.facts.push(row); drawFacts(); open(page.list.find(p => p.row === row && p.col === 1));
+  } }, 'Add an info box'));
+}
+
+function drawFacts() {
+  page.list = page.list.filter(p => !p.fact);
+  page.body.querySelector(':scope > .infobox')?.remove();
+  if (!page.facts.length) return;
+  const f = factBox(page.name, page.facts);
+  page.body.prepend(f.box);
+  page.list.push(...f.cells);
+  f.cells.forEach(mark);
+}
+
 let opened = null;
 
 function open(p) {
   // Clicking somewhere else finishes the one that's open.
   if (opened && !opened.finish()) return;
-  const start = p.name ? p.now : p.own ? p.now ?? p.was : p.now ?? toMarkup(p.el);
+  // Finishing one can draw the info box again, with new cells.
+  if (p.fact) p = page.list.find(x => x.row === p.row && x.col === p.col);
+  if (!p) return;
+  const start = p.fact ? p.row[p.col] : p.name ? p.now : p.own ? p.now ?? p.was : p.now ?? toMarkup(p.el);
   const area = h('textarea', { 'aria-label': 'New text' });
   area.value = start;
   const say = h('p', { class: 'q-bad', role: 'alert' });
@@ -271,13 +296,19 @@ function open(p) {
     p.extra?.forEach(x => { x.hidden = false; });
     p.el.hidden = p.now === '';
   };
-  const close = () => { restore(); opened = null; mark(p); drawBar(); };
+  const close = () => { restore(); opened = null; if (!p.fact) mark(p); drawBar(); };
   const keep = text => {
-    text = p.name ? text.replace(/\s+/g, ' ').trim() : text.replace(/\r/g, '').trim();
+    text = p.name || p.fact ? text.replace(/\s+/g, ' ').trim() : text.replace(/\r/g, '').trim();
     if (text !== start.trim()) {
-      const one = p.name ? { page: page.title, name: text } : { page: page.title, edits: [edit(p, text)] };
+      const next = p.fact && page.facts.map(r => r === p.row ? r.map((c, i) => i === p.col ? text : c) : r);
+      const one = p.fact ? { page: page.title, facts: next, had: page.had } : p.name ? { page: page.title, name: text } : { page: page.title, edits: [edit(p, text)] };
       const bad = badSave(one, list);
-      const put = () => { restore(); if (p.name) p.el.textContent = p.now = text; else apply(p, text); changes.set(p, text); };
+      const put = () => {
+        restore();
+        if (p.fact) { p.row[p.col] = text; drawFacts(); changes.set('facts', true); return; }
+        if (p.name) p.el.textContent = p.now = text; else apply(p, text);
+        changes.set(p, text);
+      };
       if (bad) { flag(say, bad, one, () => { put(); close(); }); box.scrollIntoView({ block: 'nearest' }); return false; }
       put();
     }
@@ -291,12 +322,23 @@ function open(p) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) keep(area.value);
   } }, area, say, h('div', { class: 'q-row' },
     h('button', { type: 'button', onclick: () => { if (keep(area.value) && !p.el.hidden) p.el.focus(); } }, 'Done'),
+    ...(p.fact ? [h('button', { type: 'button', class: 'q-plain', onclick: () => {
+      if (!keep(area.value)) return;
+      const row = ['New', ''];
+      page.facts.splice(page.facts.indexOf(p.row) + 1, 0, row);
+      changes.set('facts', true); drawFacts(); open(page.list.find(x => x.row === row && x.col === 0));
+    } }, 'Add a row')] : []),
     ...(p.name || small ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: () => {
       area.value = area.value.trimEnd() + '\n\n';
       fit(); area.focus(); area.selectionStart = area.value.length;
     } }, p.el.localName === 'li' ? 'Add one under it' : 'Add a paragraph under it')]),
     h('button', { type: 'button', class: 'q-plain', onclick: close }, 'Cancel'),
-    ...(p.name ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: () => keep('') }, 'Delete it')])), ...(p.name || small ? [] : [help()]));
+    ...(p.name ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: () => {
+      if (!p.fact) { keep(''); return; }
+      close();
+      page.facts.splice(page.facts.indexOf(p.row), 1);
+      changes.set('facts', true); drawFacts(); drawBar();
+    } }, p.fact ? 'Delete row' : 'Delete it')])), ...(p.name || small ? [] : [help()]));
   opened = { p, finish: () => keep(area.value) };
   // The box opens right where the text is.
   if (/^(td|th)$/.test(p.el.localName)) {
@@ -324,8 +366,8 @@ function drawBar() {
   bar.replaceChildren(
     h('span', {}, opened ? 'Press Done when you\'re happy with it' : n ? `${n} change${n === 1 ? '' : 's'}` : 'Click any part of the page to change it or add under it'),
     h('button', { type: 'button', disabled: !n || !!opened, onclick: () => {
-      const top = [...changes].find(([p]) => p.name), rest = [...changes].filter(([p]) => !p.name);
-      send({ page: page.title, ...(top ? { name: top[1] } : {}), ...(rest.length ? { edits: rest.map(([p, t]) => edit(p, t)) } : {}) });
+      const top = [...changes].find(([p]) => p.name), rest = [...changes].filter(([p]) => p.el && !p.name);
+      send({ page: page.title, ...(top ? { name: top[1] } : {}), ...(changes.has('facts') ? { facts: page.facts, had: page.had } : {}), ...(rest.length ? { edits: rest.map(([p, t]) => edit(p, t)) } : {}) });
     } }, 'Save'),
     h('button', { type: 'button', class: 'q-plain', onclick: () => { if (!n || confirm('Throw your changes away?')) { changes = new Map(); location.reload(); } } }, 'Stop editing'));
 }
@@ -382,10 +424,10 @@ function wait(save, slow) {
     if (p?.v === before) return false;
     if (!p || save.text !== undefined) return true;
     if (save.name !== undefined && (p.name || p.title) !== save.name) return false;
-    if (!save.edits) return true;
     const f = await fetch(`edits/${encodeURIComponent(slug(p.title))}.json?v=${encodeURIComponent(p.v)}`).then(r => r.json());
     // Somebody else's edit can land first, so look for this one.
-    return save.edits.every(e => !e.now || e.now === e.was || (f.text !== undefined ? f.text.includes(e.now) : f.edits.some(x => x.was === e.was && x.now === e.now)));
+    if (save.facts && JSON.stringify(f.facts || []) !== JSON.stringify(save.facts)) return false;
+    return (save.edits || []).every(e => !e.now || e.now === e.was || (f.text !== undefined ? f.text.includes(e.now) : f.edits.some(x => x.was === e.was && x.now === e.now)));
   };
   let busy = false;
   const look = async () => {

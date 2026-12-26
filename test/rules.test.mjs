@@ -37,6 +37,17 @@ test('broken saves', () => {
   assert.equal(readSave('hi'), null); assert.equal(readSave('```json\n{oops\n```'), null);
   assert.deepEqual(readSave('x\r\n```json\r\n{"page":"A"}\r\n```'), { page: 'A' });
 });
+test('info boxes', () => {
+  const own = { title: 'John', facts: [['Species', 'Duck']], text: 'a' }, s = { page: 'John', facts: [['Species', 'Goose'], ['Soap', 'Yes']], had: own.facts };
+  assert.equal(badSave(s, list), '');
+  assert.deepEqual(merge(own, s), { title: 'John', facts: s.facts, text: 'a' });
+  assert.equal(merge(own, { ...s, facts: [] }).facts, undefined);
+  assert.match(merge({ ...own, facts: [['x', 'y']] }, s), /Somebody changed/);
+  assert.match(merge(null, s), /doesn't have/);
+  assert.match(badSave({ ...s, facts: [['Phone', '419-555-0134']] }, list), /phone/);
+  assert.match(badSave({ ...s, facts: [['', 'b']] }, list), /needs a name/);
+  for (const f of ['x', [['a']], [[1, 2]], Array(41).fill(['a', 'b'])]) assert.match(badSave({ ...s, facts: f }, list), /broken/);
+});
 test('titles', () => {
   const own = { title: 'Game (VR)', text: 'a' };
   const f = merge(own, { page: 'Game (VR)', name: 'Game' });
