@@ -131,7 +131,7 @@ function write(title = '') {
     say.textContent = '';
     const t = title || cleanTitle(name.value);
     const no = badTitle(t) || badSave({ page: t, text: box.value }, list);
-    if (no) { say.textContent = no; return; }
+    if (no) { flag(say, no, { page: t, text: box.value }); return; }
     if (!title) {
       const there = index.pages.some(p => p.title.toLowerCase() === t.toLowerCase()) ||
         await ask({ action: 'query', titles: t }).then(r => !r.query?.pages?.[0]?.missing, () => false);
@@ -150,6 +150,12 @@ function write(title = '') {
           look.replaceChildren(...own({ text: box.value.trim() || ' ' }).out.childNodes); look.hidden = false;
         } }, 'Preview')), look)]));
   footer(title, false);
+}
+
+/** Says what's wrong. When it's only the words, they can ask anyway: the
+ *  bot still says no, but the owner can say ok. */
+function flag(say, why, save, go = () => send(save, say)) {
+  say.replaceChildren(why, ...(badSave(save, list, true) ? [] : [' ', h('button', { type: 'button', class: 'q-plain', onclick: () => { say.textContent = ''; go(); } }, 'It\'s a mistake, ask anyway')]));
 }
 
 const help = () => h('p', { class: 'q-note' }, h('code', {}, '[[Duck]]'), ' links to a page, ', h('code', {}, '**bold**'), ', ', h('code', {}, '*italic*'), ', ', h('code', {}, '## Heading'), ' on its own line. A blank line starts a new paragraph.');
@@ -239,9 +245,9 @@ function open(p) {
     text = text.replace(/\r/g, '').trim();
     if (text !== start.trim()) {
       const bad = badSave({ page: page.title, edits: [edit(p, text)] }, list);
-      if (bad) { say.textContent = bad; return; }
-      apply(p, text);
-      changes.set(p, text);
+      const put = () => { apply(p, text); changes.set(p, text); };
+      if (bad) { flag(say, bad, { page: page.title, edits: [edit(p, text)] }, () => { put(); close(); }); return; }
+      put();
     }
     close();
     if (!p.el.hidden) p.el.focus();
@@ -283,7 +289,7 @@ addEventListener('beforeunload', e => { if (changes.size) e.preventDefault(); })
 
 /** GitHub keeps the edits: this fills in an issue, and the bot does the rest. */
 function send(save, say) {
-  const bad = badSave(save, list) || (save.edits?.length > MAX_EDITS ? 'Too many changes.' : '');
+  const bad = badSave(save, list, true) || (save.edits?.length > MAX_EDITS ? 'Too many changes.' : '');
   if (bad) {
     if (say) say.textContent = bad; else alert(bad);
     return;
@@ -291,11 +297,12 @@ function send(save, say) {
   const body = `Press **Create** below to save this. It's on the page in about a minute.\n\n\`\`\`json\n${JSON.stringify(save, null, 1)}\n\`\`\`\n`;
   const url = b => git('issues/new?' + new URLSearchParams({ title: `[edit] ${save.page}`, body: b }));
   const long = url(body).length > 7500;       // GitHub refuses longer links
-  const slow = !save.text && page?.touchy;
+  const flagged = badSave(save, list) !== '';
+  const slow = flagged || (!save.text && page?.touchy);
   const link = h('a', { class: 'q-go', href: long ? url('') : url(body), target: '_blank', rel: 'noopener' }, 'Open GitHub');
   const kids = [h('h2', {}, 'One more step'),
     h('p', {}, 'Edits are saved with GitHub, so you need an account there. ', long ? 'This one\'s big: copy it, open GitHub and paste it in the big box. Then press Create.' : 'It\'s all filled in already, just press Create.'),
-    ...(slow ? [h('p', {}, 'Edits to this page get a look before they show up.')] : [])];
+    ...(slow ? [h('p', {}, flagged ? 'The bot will say no first. If the owner says ok, it goes in.' : 'Edits to this page get a look before they show up.')] : [])];
   if (long) {
     const area = h('textarea', { rows: 5, readonly: true, 'aria-label': 'Your edit' });
     area.value = body;

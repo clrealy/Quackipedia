@@ -37,6 +37,8 @@ test('issues become commits', async () => {
     issue(8, 'ann', '[edit] Offline', { page: 'Offline', edits: [{ was: 'x', now: 'y' }] }),
     issue(9, 'ann', '[edit] Ducks', { page: 'Ducks', edits: [{ was: 'They quack.', now: 'They moo.' }] }),
   ];
+  const shut = (n, now, c) => issue(n, 'ann', '[edit] Duck', { page: 'Duck', edits: [{ was: `part ${n}`, now }] }, { state: 'closed', state_reason: 'not_planned', comments: c });
+  const refused = [shut(20, 'call 419-555-0134', 3), shut(21, 'call 419-555-0135', 3), shut(22, 'call 419-555-0136', 1)];
   const said = {}, closed = {};
   const srv = http.createServer((q, s) => {
     const u = new URL(q.url, 'http://x'); let b = '';
@@ -50,13 +52,13 @@ test('issues become commits', async () => {
       }
       if (u.pathname.startsWith('/users/')) return send({ created_at: u.pathname.endsWith('baby') ? new Date().toISOString() : '2020-01-01T00:00:00Z' });
       if (q.method === 'GET' && u.pathname.endsWith('/comments')) {
-        const n = +/issues\/(\d+)/.exec(u.pathname)[1], body = n === 10 ? open.find(i => i.number === 10).body : 'what it said before';
+        const n = +/issues\/(\d+)/.exec(u.pathname)[1], body = [10, 20].includes(n) ? [...open, ...refused].find(i => i.number === n).body : 'what it said before';
         return send([{ user: { login: 'ann' }, author_association: 'NONE', body: 'ok' }, { user: { login: 'github-actions[bot]' }, author_association: 'NONE', body: `wait\n<!-- quack:${hash(body)} -->` },
           { user: { login: 'boss' }, author_association: 'OWNER', body: 'ok' }]);
       }
       const m = /issues\/(\d+)(\/comments)?$/.exec(u.pathname);
       if (m?.[2]) said[m[1]] = JSON.parse(b).body; else if (m) closed[m[1]] = JSON.parse(b).state_reason;
-      else return send(u.searchParams.get('state') === 'open' ? open : []);
+      else return send(u.searchParams.get('state') === 'open' ? open : refused);
       send({});
     });
   });
@@ -69,14 +71,16 @@ test('issues become commits', async () => {
   });
   srv.close();
   assert.equal(code, 0, out);
+  const order = ['part 20', 'A duck is a bird.', 'They quack.'];
   const duck = JSON.parse(fs.readFileSync(path.join(dir, 'edits/Duck.json')));
-  assert.deepEqual(duck, { title: 'Duck', edits: [{ was: 'A duck is a bird.', now: 'A duck is a toaster.' }, { was: 'They quack.', now: 'They moo.' }] });
+  assert.deepEqual(duck, { title: 'Duck', edits: [{ was: 'A duck is a bird.', now: 'A duck is a toaster.' }, { was: 'They quack.', now: 'They moo.' }, { was: 'part 20', now: 'call 419-555-0134' }].sort((a, b) => order.indexOf(a.was) - order.indexOf(b.was)) });
+  assert.match(said[21], /changed after I said no/); assert.equal(said[22], undefined);
   assert.match(fs.readFileSync(path.join(dir, 'edits/John.json'), 'utf8'), /two\*\* ducks/);
   assert.match(said[2], /needs an OK/); assert.match(said[13], /really new/); assert.match(said[11], /changed after/);
   assert.match(said[15], /exact page/); assert.match(said[18], /3 new pages/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'edits/Famous_Person.json'))).edits.map(e => e.now), ['approved', 'by the boss']); assert.match(said[3], /can't edit/); assert.match(said[7], /couldn't find/);
   assert.equal(said[6], undefined); assert.equal(said[8], undefined, 'waits when Wikipedia is down');
-  assert.deepEqual(closed, { 1: 'completed', 3: 'not_planned', 4: 'completed', 5: 'completed', 7: 'not_planned', 9: 'completed', 10: 'completed', 11: 'not_planned', 12: 'completed', 14: 'completed', 15: 'not_planned', 16: 'completed', 17: 'completed', 18: 'not_planned' });
+  assert.deepEqual(closed, { 1: 'completed', 3: 'not_planned', 4: 'completed', 5: 'completed', 7: 'not_planned', 9: 'completed', 10: 'completed', 11: 'not_planned', 12: 'completed', 14: 'completed', 15: 'not_planned', 16: 'completed', 17: 'completed', 18: 'not_planned', 20: 'completed' });
   assert.ok(!execFileSync('find', [dir, '-name', 'pwned'], { encoding: 'utf8' }));
   assert.match(git('log', '--format=%an %s'), /ann John\nann \.\.\/`touch/);
   assert.equal(git('status', '--porcelain'), '');

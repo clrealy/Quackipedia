@@ -54,7 +54,7 @@ const boss = x => ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(x.author_associat
 async function verdict(issue) {
   if (!issue.comments) return 'new';
   const all = await gh(`issues/${issue.number}/comments?per_page=100`);
-  const at = all.findIndex(c => c.user.login === BOT && c.body.includes(MARK));
+  const at = all.findLastIndex(c => c.user.login === BOT && c.body.includes(MARK));
   if (at < 0) return 'new';
   const said = all.slice(at + 1).filter(c => boss(c) && /^\s*(ok|yes|no)\b/i.test(c.body)).at(-1);
   if (!said) return 'waiting';
@@ -62,14 +62,14 @@ async function verdict(issue) {
   return all[at].body.includes(`${MARK}${hash(issue.body || '')} `) ? 'ok' : 'changed';
 }
 
-async function judge(issue, crowded) {
-  const who = issue.user.login, trusted = boss(issue);
-  if (lines('bot/banned.json').some(u => u.toLowerCase() === who.toLowerCase())) return { no: 'This account can\'t edit Quackipedia.' };
+async function judge(issue, crowded, force = false) {
+  const who = issue.user.login, trusted = force || boss(issue);
+  if (!force && lines('bot/banned.json').some(u => u.toLowerCase() === who.toLowerCase())) return { no: 'This account can\'t edit Quackipedia.' };
   if (settings.mode === 'closed' && !trusted) return { no: 'Editing is off right now. Come back later.' };
   const save = readSave(issue.body);
   if (!save) return { no: 'I couldn\'t find an edit in this issue. Use the edit button on the site, it fills this in for you.' };
   save.page = cleanTitle(save.page);
-  const bad = badSave(save, list);
+  const bad = badSave(save, list, force);
   if (bad) return { no: bad };
   const path = () => `edits/${slug(save.page)}.json`;
   const read = () => fs.existsSync(path()) ? JSON.parse(fs.readFileSync(path(), 'utf8')) : null;
@@ -121,8 +121,10 @@ for (let p = 1; p <= 10; p++) {
 }
 const hourAgo = new Date(Date.now() - 36e5).toISOString(), dayAgo = new Date(Date.now() - 864e5).toISOString();
 const old = [];
-for (let p = 1; p <= 3 && todo.length; p++) {
+const refused = [];
+for (let p = 1; p <= 3; p++) {
   const got = await gh(`issues?state=closed&since=${dayAgo}&per_page=100&page=${p}`);
+  refused.push(...got.filter(i => isEdit(i) && i.state_reason === 'not_planned' && i.comments > 1));
   old.push(...got.filter(i => isEdit(i) && i.created_at > dayAgo));
   if (got.length < 100) break;
 }
@@ -137,13 +139,24 @@ for (const i of old) {
 const done = [];
 let handled = 0;
 
+// The bot said no, but the owner said ok under it: then it goes in.
+const forced = new Set();
+for (const issue of refused.slice(0, 30)) {
+  try {
+    const v = await verdict(issue);
+    if (v === 'ok') { forced.add(issue.number); todo.unshift(issue); }
+    if (v === 'changed') await gh(`issues/${issue.number}/comments`, 'POST', { body: `This was changed after I said no. Have another look, then say ok again.\n\n${MARK}${hash(issue.body || '')} -->` });
+  } catch (e) { console.log(`#${issue.number}: ${e.message}`); }
+}
+
 for (const issue of todo) {
   if (handled >= 60) break;            // the rest get the next run
   const who = issue.user.login;
   counts[who] ??= 0; made[who] ??= 0;
   let v;
   try {
-    v = ++counts[who] > PER_HOUR && !boss(issue) ? { no: 'That\'s a lot of edits. Take a break and try again in an hour.' } : await judge(issue, ++total > CROWD);
+    if (forced.has(issue.number)) v = await judge(issue, false, true);
+    else v = ++counts[who] > PER_HOUR && !boss(issue) ? { no: 'That\'s a lot of edits. Take a break and try again in an hour.' } : await judge(issue, ++total > CROWD);
     if (v.wait) await gh(`issues/${issue.number}/comments`, 'POST', { body: v.wait });
   } catch (e) {
     // Can't check it right now: leave it open, the hourly run tries again.
@@ -154,7 +167,7 @@ for (const issue of todo) {
   handled++;
   if (v.no) {
     console.log(`#${issue.number}: ${v.no}`);
-    done.push([issue.number, v.no, 'not_planned']);
+    done.push([issue.number, `${v.no}\n\n${MARK}${hash(issue.body || '')} -->`, 'not_planned']);
     continue;
   }
   if (v.out) fs.writeFileSync(v.path, JSON.stringify(v.out, null, 1) + '\n');

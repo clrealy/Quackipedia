@@ -95,9 +95,10 @@ const PRIVATE = [
 
 /** What's wrong with new text, or ''. Only what the change ADDS counts:
  *  an article that already has a phone number in it can still be edited. */
-export function badText(now, was, list) {
+export function badText(now, was, list, force) {
   if (typeof now !== 'string' || typeof was !== 'string') return 'That change is broken. Try it again from the site.';
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/.test(now)) return 'There are hidden characters in that text.';
+  if (force) return '';          // the owner looked at it and said ok
   if (slurs(now, list) > slurs(was, list)) return 'That has a slur in it. You can write almost anything here, just not that.';
   for (const [re, what] of PRIVATE) {
     if ((now.match(re) || []).length > (was.match(re) || []).length) return `That adds ${what}, which isn't allowed here.`;
@@ -105,16 +106,17 @@ export function badText(now, was, list) {
   return '';
 }
 
-/** Checks a whole save. Returns what's wrong, or ''. */
-export function badSave(save, list) {
+/** Checks a whole save. Returns what's wrong, or ''. With `force` only
+ *  things that can't work at all count, not what the words say. */
+export function badSave(save, list, force = false) {
   if (!save || typeof save !== 'object' || Array.isArray(save)) return 'That save is broken. Try it again from the site.';
   if (typeof save.page !== 'string') return 'The page needs a title.';
-  const t = badTitle(save.page) || badText(save.page, '', list);
+  const t = badTitle(save.page) || badText(save.page, '', list, force);
   if (t) return t;
   if (save.text !== undefined) {
     if (typeof save.text !== 'string' || !save.text.trim()) return 'The page is empty.';
     if (save.text.length > MAX_PAGE) return 'That page is too long.';
-    return badText(save.text, '', list);
+    return badText(save.text, '', list, force);
   }
   if (!Array.isArray(save.edits) || !save.edits.length) return 'Nothing was changed.';
   if (save.edits.length > MAX_EDITS) return `That's too many changes at once. ${MAX_EDITS} is the most.`;
@@ -122,7 +124,7 @@ export function badSave(save, list) {
     if (!e || typeof e.was !== 'string' || typeof e.now !== 'string' || !e.was.trim()) return 'That change is broken. Try it again from the site.';
     if (e.n !== undefined && !(Number.isInteger(e.n) && e.n > 0 && e.n < 5000)) return 'That change is broken. Try it again from the site.';
     if (e.now.length > MAX_TEXT || e.was.length > 20000) return 'One of those paragraphs is too long.';
-    const b = badText(e.now, e.was, list);
+    const b = badText(e.now, e.was, list, force);
     if (b) return b;
   }
   return '';

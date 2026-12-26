@@ -34,6 +34,7 @@ The numbers are at the top of `bot/run.mjs`. None of this applies to the owner.
 | Reset a page | Delete its file in `edits/` |
 | Lock a page | Add its title to `bot/locked.json`: `["Duck"]` |
 | Let a waiting edit in, or not | Comment `ok` or `no` on its issue |
+| Let in something the bot refused by mistake | Comment `ok` under it |
 | Take back everything one person did, and ban them | Actions > quack > Run workflow, type their name under wipe |
 | Look at every edit first | Set `mode` in `bot/settings.json` to `approve` (`closed` turns editing off, `open` is normal) |
 | Ban someone | Add their GitHub name to `bot/banned.json`, or block them on GitHub |
