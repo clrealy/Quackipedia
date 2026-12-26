@@ -20,7 +20,7 @@ const TAGS = new Set(('p h2 h3 h4 h5 h6 ul ol li dl dt dd b strong i em u s sub 
   'blockquote q cite abbr code pre kbd samp var figure figcaption section time ruby rt rp bdi bdo wbr ins del mark center').split(' '));
 const DROP = 'style,script,link,meta,audio,video,iframe,object,form,input,.navbox,.navbox-styles,.ambox,.mw-editsection,.noprint,.sistersitebox,.side-box,.portalbar,.authority-control,.mw-empty-elt,.metadata,.mw-indicators,.mw-indicator,[id^="mw-indicator"],a[href*="Protection_policy"],.shortdescription,.toc,#toc,.mw-hidden-catlinks,.navbar,.infobox .navbar,.geo-nondefault,.mw-cite-backlink,.mw-jump-link,.printfooter,.catlinks,.stub,.asbox,.portal-bar,.sistersitelink,.pp-default,.mbox-small,.locmap .od,math,annotation';
 const NOT_PAGES = /^(File|Image|Category|Template|Wikipedia|WP|Help|Portal|Special|Talk|User|Module|MediaWiki|Draft|Template talk|Wikipedia talk|User talk):/i;
-const KEEP_CLASS = /^(infobox.*|wikitable|hatnote|reference|references.*|reflist.*|thumb.*|tright|tleft|floatright|floatleft|mw-halign-.*|mw-default-size|gallery.*|mwe-math.*|texhtml|nowrap|div-col|columns|quotebox|multiimage|tmulti|sortable|biota|mw-heading.*|frac|sr-only|plainlist|hlist|sidebar|vcard|vevent|mw-file-element)$/;
+const KEEP_CLASS = /^(infobox.*|wikitable|hatnote|reference|references.*|reflist.*|thumb.*|tright|tleft|floatright|floatleft|mw-halign-.*|mw-default-size|gallery.*|mwe-math.*|texhtml|nowrap|div-col|columns|quotebox|multiimage|tmulti|sortable|biota|mw-heading.*|frac|sr-only|plainlist|hlist|sidebar.*|navigation-not-searchable|vcard|vevent|mw-file-element)$/;
 
 const imgUrl = s => {
   if (!s) return '';
@@ -173,10 +173,9 @@ function ownPart(text) {
 /** A page of ours (edits/x.json with `text`) -> nodes + its editable parts. */
 export function own(page) {
   const out = h('div'), list = [], seen = new Map();
-  if (page.image || page.facts) {
+  if (page.facts) {
     const box = h('table', { class: 'infobox' }), body = h('tbody');
     body.append(h('tr', {}, h('th', { colspan: 2, class: 'infobox-above' }, page.title)));
-    if (/^[\w-]+\.svg$/.test(page.image || '')) body.append(h('tr', {}, h('td', { colspan: 2, class: 'infobox-image' }, h('img', { src: page.image, alt: page.title, width: 170, height: 190 }), h('div', { class: 'infobox-caption' }, page.caption || ''))));
     for (const [k, v] of page.facts || []) body.append(h('tr', {}, h('th', {}, k), h('td', {}, v)));
     box.append(body); out.append(box);
   }

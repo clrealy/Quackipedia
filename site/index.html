@@ -6,20 +6,35 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org https://wikimedia.org; connect-src 'self' https://en.wikipedia.org; base-uri 'none'; form-action 'self'">
 <title>Quackipedia</title>
 <meta name="description" content="The encyclopedia anyone can duck up.">
-<link rel="icon" href="john.svg">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/app.mjs"></script>
 </head>
 <body>
-<header>
-  <a class="q-logo" href="./"><img src="john.svg" alt="" width="34" height="38"><span>Quackipedia</span></a>
-  <form id="q-search" role="search">
-    <input name="find" type="search" aria-label="Search Quackipedia" placeholder="Search" autocomplete="off" required>
-    <button>Search</button>
-  </form>
-  <a class="q-random" href="?random=">Random</a>
+<header class="q-top">
+  <a class="q-name" href="./">Quackipedia</a>
+  <span>The encyclopedia anyone can duck up</span>
 </header>
-<main id="q-main"><p class="q-wait">Loading</p><noscript><p>Quackipedia needs JavaScript.</p></noscript></main>
+<div class="q-page">
+  <nav class="q-side" aria-label="Site">
+    <a class="q-logo" href="./"><b>Q</b><span>Quackipedia</span></a>
+    <section><h2>Look around</h2><ul>
+      <li><a href="./">Main page</a></li>
+      <li><a href="?random=">Random page</a></li>
+      <li><a href="?recent=">Recent changes</a></li>
+    </ul></section>
+    <section id="q-tools" hidden></section>
+  </nav>
+  <div class="q-right">
+    <div class="q-tabs">
+      <ul id="q-tabs"></ul>
+      <form id="q-search" role="search">
+        <input name="find" type="search" aria-label="Search Quackipedia" placeholder="Search Quackipedia" autocomplete="off" required>
+        <button>Search</button>
+      </form>
+    </div>
+    <main id="q-main"><p>Loading</p><noscript><p>Quackipedia needs JavaScript.</p></noscript></main>
+  </div>
+</div>
 <footer id="q-foot"></footer>
 <div id="q-bar" hidden></div>
 <dialog id="q-done"></dialog>

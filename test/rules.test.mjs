@@ -40,7 +40,7 @@ test('merging', () => {
   assert.deepEqual(f.edits, [{ was: 'A duck is a bird.', now: 'one' }]);
   f = merge(f, save('two')); assert.equal(f.edits.length, 1); assert.equal(f.edits[0].now, 'two');
   assert.equal(merge(f, save('A duck is a bird.')), null, 'putting it back removes the edit');
-  const own = { title: 'John', text: 'a\n\nb\n\na', image: 'john.svg' };
+  const own = { title: 'John', text: 'a\n\nb\n\na', facts: [] };
   assert.equal(merge(own, { page: 'John', edits: [{ was: 'a', n: 1, now: 'c' }] }).text, 'a\n\nb\n\nc');
   assert.equal(merge(own, { page: 'John', edits: [{ was: 'b', now: '' }] }).text, 'a\n\na');
   assert.equal(typeof merge(own, { page: 'John', edits: [{ was: 'zzz', now: 'c' }] }), 'string');

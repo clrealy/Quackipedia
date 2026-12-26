@@ -19,6 +19,9 @@ const show = (title, ...kids) => {
   document.title = title ? `${title} - Quackipedia` : 'Quackipedia';
   main.replaceChildren(...kids);
 };
+/** The tabs over the page: [name, where it goes or what it does]. The first is the open one. */
+const tabs = (...all) => $('q-tabs').replaceChildren(...all.map(([name, to], i) => h('li', i ? {} : { class: 'q-on' },
+  typeof to === 'function' ? h('button', { type: 'button', id: 'q-edit', onclick: to }, name) : to ? h('a', { href: to }, name) : h('span', {}, name))));
 const git = path => `https://github.com/${index.repo}/${path}`;
 
 function footer(title, theirs) {
@@ -69,11 +72,14 @@ async function article(want) {
   page = { title, own: !!hit?.own, list: items };
 
   body.className = 'q-body';
-  const tools = h('nav', { class: 'q-tools', 'aria-label': 'This page' },
-    locked ? h('span', { class: 'q-locked' }, 'Locked') : h('button', { type: 'button', id: 'q-edit', onclick: startEdit }, 'Edit'),
-    ...(hit ? [h('a', { href: git(`commits/main/edits/${slug(title)}.json`) }, 'History')] : []),
-    h('a', { href: git('issues/new?' + new URLSearchParams({ title: `[report] ${title}`, body: 'What\'s wrong with this page?\n\n' })) }, 'Report'));
-  show(title, h('div', { class: 'q-head' }, h('h1', {}, title), tools), body);
+  const past = git(`commits/main/edits/${slug(title)}.json`);
+  tabs(['Page', href(title)],
+    locked ? ['Locked'] : ['Edit', startEdit],
+    ...(hit ? [['History', past]] : []));
+  $('q-tools').replaceChildren(h('h2', {}, 'This page'), h('ul', {},
+    h('li', {}, h('a', { href: git('issues/new?' + new URLSearchParams({ title: `[report] ${title}`, body: 'What\'s wrong with this page?\n\n' })) }, 'Report it'))));
+  $('q-tools').hidden = false;
+  show(title, h('h1', {}, title), h('p', { class: 'q-from' }, 'From Quackipedia, the encyclopedia anyone can duck up'), body);
   contents(body);
   footer(title, !hit?.own);
   // Made-up facts stay out of search engines.
@@ -106,7 +112,7 @@ function contents(body) {
   if (heads.length < 3) return;
   const toc = h('details', { class: 'q-toc' }, h('summary', {}, 'Contents'),
     h('ol', {}, ...heads.map(x => h('li', {}, h('a', { href: '#' + encodeURIComponent(x.id) }, x.textContent)))));
-  toc.open = matchMedia('(min-width: 700px)').matches;
+  toc.open = matchMedia('(min-width: 720px)').matches;
   heads[0].closest('.mw-heading, .q-part')?.before(toc);
   if (!toc.parentNode) heads[0].before(toc);
 }
@@ -115,7 +121,8 @@ function missing(title) {
   const bad = badTitle(title);
   const box = h('textarea', { rows: 12, id: 'q-new', placeholder: `**${title}** is a` });
   const say = h('p', { class: 'q-bad', role: 'alert' });
-  show(title, h('div', { class: 'q-head' }, h('h1', {}, title)),
+  tabs(['New page']);
+  show(title, h('h1', {}, title),
     h('p', {}, bad || 'This page doesn\'t exist yet. You can write it.'),
     ...(bad ? [] : [h('form', { class: 'q-write', onsubmit: e => {
       e.preventDefault();
@@ -136,7 +143,8 @@ async function search(q) {
   const theirs = r.query?.search || [];
   if (theirs[0]?.title.toLowerCase() === low) return location.replace(href(theirs[0].title));
   const text = s => new DOMParser().parseFromString(s, 'text/html').body.textContent;
-  show(q, h('div', { class: 'q-head' }, h('h1', {}, 'Search')),
+  tabs(['Search']);
+  show(q, h('h1', {}, 'Search'),
     h('ul', { class: 'q-list' }, ...ours.map(p => h('li', {}, h('a', { href: href(p.title) }, p.title))),
       ...theirs.filter(t => !ours.some(p => p.title === t.title)).map(t => h('li', {}, h('a', { href: href(t.title) }, t.title), h('span', {}, text(t.snippet))))),
     ...(badTitle(cleanTitle(q)) ? [] : [h('p', {}, 'Not here? ', h('a', { href: href(q) }, `Write "${cleanTitle(q)}"`), '.')]));
@@ -153,30 +161,40 @@ async function front() {
   const day = Math.floor(Date.now() / 864e5);
   const pages = index.pages.filter(p => p.own);
   const pick = pages.length ? pages[day % pages.length] : null;
-  const box = h('section', { class: 'q-today' });
-  show('', h('div', { class: 'q-front' },
-    h('div', {}, h('h1', {}, 'Welcome to Quackipedia'),
-      h('p', { class: 'q-say' }, 'The encyclopedia anyone can duck up. Say it ', h('b', {}, 'kwick-uh-PEE-dee-uh'), '.'),
-      h('p', {}, 'Look something up, press Edit and click on any part of it. Try ', go('Duck'), ', ', go('Moon'), ', ', go('Bread'), ' or ', go('Ohio'), '.'),
-      box),
-    h('section', { class: 'q-recent' }, h('h2', {}, 'Recently improved'),
-      index.pages.length ? h('ul', { class: 'q-list' }, ...index.pages.slice(0, 15).map(p => h('li', {}, go(p.title)))) : h('p', {}, 'Nothing yet.'))));
+  const box = h('section', {}, h('h2', {}, 'Today\'s article'));
+  tabs(['Main page']);
+  show('', h('div', { class: 'q-hello' }, h('h1', {}, 'Welcome to ', go('Quackipedia'), ','),
+      h('p', {}, 'the encyclopedia anyone can duck up. Say it ', h('i', {}, 'kwick-uh-PEE-dee-uh'), '.')),
+    h('div', { class: 'q-front' }, box,
+      h('section', {}, h('h2', {}, 'Recently improved'), recentList(index.pages.slice(0, 10)),
+        h('h2', {}, 'How to help'),
+        h('p', {}, 'Look something up, press Edit and click any part of the page. Good ones to start with: ', go('Duck'), ', ', go('Moon'), ', ', go('Bread'), ', ', go('Ohio'), '.'))));
   footer('', false);
-  if (!pick) return;
+  if (!pick) { box.append(h('p', {}, 'Nothing yet.')); return; }
   const f = await fetch(`edits/${slug(pick.title)}.json?v=${encodeURIComponent(pick.v)}`).then(r => r.json()).catch(() => null);
   if (!f?.text) return;
-  box.append(h('h2', {}, 'Today\'s article'),
-    ...(/^[\w-]+\.svg$/.test(f.image || '') ? [h('img', { src: f.image, alt: '', width: 96, height: 107 })] : []),
-    ...own({ text: f.text.split(/\n{2,}/).filter(p => !p.startsWith('#')).slice(0, 2).join('\n\n') }).out.childNodes,
-    h('p', {}, h('a', { href: href(f.title) }, `Read all about ${f.title}`)));
+  box.append(...own({ text: f.text.split(/\n{2,}/).filter(p => !p.startsWith('#')).slice(0, 3).join('\n\n') }).out.childNodes,
+    h('p', {}, h('a', { href: href(f.title) }, h('b', {}, `Read all about ${f.title}`))));
   box.querySelectorAll('.reference').forEach(x => x.remove());
+}
+
+const recentList = pages => pages.length ? h('ul', {}, ...pages.map(p => h('li', {}, h('a', { href: href(p.title) }, p.title),
+  ...(p.at ? [h('span', { class: 'q-when' }, new Date(p.at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }))] : [])))) : h('p', {}, 'Nothing yet.');
+
+function recent() {
+  tabs(['Recent changes']);
+  show('Recent changes', h('h1', {}, 'Recent changes'), recentList(index.pages),
+    h('p', {}, h('a', { href: git('commits/main/edits') }, 'Every edit ever, on GitHub')));
+  footer('', false);
 }
 
 // ---- editing ----------------------------------------------------------
 
 function startEdit() {
   document.body.classList.add('q-editing');
-  $('q-edit').hidden = true;
+  $('q-edit').disabled = true;
+  $('q-tabs').firstChild.className = '';
+  $('q-edit').parentNode.className = 'q-on';
   for (const p of page.list) {
     p.el.classList.add('q-can');
     p.el.tabIndex = 0;
@@ -280,10 +298,11 @@ try {
   if (params.get('p')) await article(params.get('p'));
   else if (params.get('find')) { $('q-search').elements.find.value = params.get('find'); await search(params.get('find')); }
   else if (params.has('random')) await random();
+  else if (params.has('recent')) recent();
   else await front();
 } catch (e) {
   console.error(e);
-  show('Hang on', h('div', { class: 'q-head' }, h('h1', {}, 'Hang on')),
+  show('Hang on', h('h1', {}, 'Hang on'),
     h('p', {}, e.message === 'busy' ? 'Too many pages at once. Wait a minute and reload.' : 'That page didn\'t load. Check your internet and reload.'));
   footer('', false);
 }
