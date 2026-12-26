@@ -1,0 +1,59 @@
+name: quack
+# Saves edits (issues that start with [edit]) and publishes the site.
+on:
+  push:
+    branches: [main]
+  issues:
+    types: [opened]
+  schedule:
+    - cron: '17 * * * *'   # edits that couldn't be checked get another try
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: quack
+  cancel-in-progress: false
+
+jobs:
+  quack:
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, '[edit]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Tests
+        run: node --test test/*.test.mjs
+      - name: Save edits
+        id: save
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          before=$(git rev-parse HEAD)
+          node bot/run.mjs
+          [ "$before" = "$(git rev-parse HEAD)" ] || echo changed=yes >> "$GITHUB_OUTPUT"
+      - name: Build
+        if: steps.save.outputs.changed == 'yes' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        id: build
+        run: node bot/build.mjs
+      - uses: actions/configure-pages@v6
+        if: steps.build.outcome == 'success'
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.build.outcome == 'success'
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v5
+        if: steps.build.outcome == 'success'
+        id: deploy

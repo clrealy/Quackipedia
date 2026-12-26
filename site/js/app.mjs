@@ -1,0 +1,288 @@
+import { MAX_EDITS, badSave, badTitle, cleanTitle, slug } from './common.mjs';
+import list from './words.mjs';
+import { apply, clean, h, href, own, parts, toMarkup } from './render.mjs';
+
+const WIKI = 'https://en.wikipedia.org/w/api.php';
+const $ = id => document.getElementById(id);
+const main = $('q-main'), bar = $('q-bar'), done = $('q-done'), foot = $('q-foot');
+const params = new URLSearchParams(location.search);
+let index = { repo: 'clrealy/Quackipedia', locked: [], pages: [] };
+let changes = new Map();       // part -> new text
+let page = null;               // { title, own, list }
+
+const ask = async q => {
+  const r = await fetch(`${WIKI}?${new URLSearchParams({ origin: '*', format: 'json', formatversion: '2', ...q })}`);
+  if (!r.ok) throw new Error(r.status === 429 ? 'busy' : 'down');
+  return r.json();
+};
+const show = (title, ...kids) => {
+  document.title = title ? `${title} - Quackipedia` : 'Quackipedia';
+  main.replaceChildren(...kids);
+};
+const git = path => `https://github.com/${index.repo}/${path}`;
+
+function footer(title, theirs) {
+  foot.replaceChildren(h('p', {},
+    ...(theirs ? ['Remixed from ', h('a', { href: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')), rel: 'noopener' }, 'the Wikipedia article'), ' by ', h('a', { href: 'https://en.wikipedia.org/w/index.php?action=history&title=' + encodeURIComponent(title), rel: 'noopener' }, 'its authors'), '. '] : []),
+    'Text is ', h('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', rel: 'noopener license' }, 'CC BY-SA 4.0'), '. ',
+    'Nothing here is true. ', h('a', { href: git('') }, 'Source')));
+}
+
+// ---- pages ------------------------------------------------------------
+
+async function article(want) {
+  want = cleanTitle(want.split('#')[0]);
+  const mine = t => index.pages.find(p => p.title === t);
+  const file = p => p ? fetch(`edits/${encodeURIComponent(slug(p.title))}.json?v=${encodeURIComponent(p.v)}`).then(r => r.ok ? r.json() : null) : null;
+  let hit = mine(want), body, items, title = want, locked = false, edits = null;
+
+  if (hit?.own) {
+    edits = await file(hit);
+    if (!edits) throw new Error('down');
+    const o = own(edits);
+    body = o.out; items = o.list;
+  } else {
+    const r = await ask({ action: 'parse', page: want, prop: 'text|categories', redirects: '1', disableeditsection: '1', disablelimitreport: '1' });
+    if (r.error) {
+      if (/missingtitle|invalidtitle|pagecannotexist/.test(r.error.code)) return missing(want);
+      throw new Error('down');
+    }
+    title = r.parse.title;
+    if (title !== want) {
+      hit = mine(title);
+      if (hit?.own) return article(title);
+      history.replaceState(null, '', href(title, location.hash));
+    }
+    locked = (r.parse.categories || []).some(c => /^(Possibly_)?living_people$/i.test(c.category));
+    body = h('div'); body.append(clean(r.parse.text));
+    items = parts(body);
+    if (hit) {
+      edits = await file(hit);
+      for (const e of locked ? [] : edits?.edits || []) {
+        const p = find(items, e);
+        if (p) { apply(p, e.now); p.saved = e.now; p.key = e; }
+      }
+    }
+  }
+  locked ||= index.locked.includes(title);
+  page = { title, own: !!hit?.own, list: items };
+
+  body.className = 'q-body';
+  const tools = h('nav', { class: 'q-tools', 'aria-label': 'This page' },
+    locked ? h('span', { class: 'q-locked' }, 'Locked') : h('button', { type: 'button', id: 'q-edit', onclick: startEdit }, 'Edit'),
+    ...(hit ? [h('a', { href: git(`commits/main/edits/${slug(title)}.json`) }, 'History')] : []),
+    h('a', { href: git('issues/new?' + new URLSearchParams({ title: `[report] ${title}`, body: 'What\'s wrong with this page?\n\n' })) }, 'Report'));
+  show(title, h('div', { class: 'q-head' }, h('h1', {}, title), tools), body);
+  contents(body);
+  footer(title, !hit?.own);
+  // Made-up facts stay out of search engines.
+  document.head.append(h('meta', { name: 'robots', content: 'noindex' }));
+  if (location.hash) try { $(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView(); } catch { /* odd link */ }
+}
+
+/** The part an edit belongs to. Wikipedia changes too, so when the exact
+ *  paragraph is gone, one with mostly the same words will do. */
+function find(items, e) {
+  const same = items.filter(p => p.was === e.was);
+  if (same.length) return same.find(p => p.n === (e.n || 0)) || same[0];
+  if (e.was.length < 60) return null;
+  const bag = s => new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+  const a = bag(e.was);
+  let best = null, top = 0.6;
+  for (const p of items) {
+    if (p.was.length < 40 || p.saved !== undefined) continue;
+    const b = bag(p.was);
+    let both = 0;
+    for (const w of a) if (b.has(w)) both++;
+    const score = both / (a.size + b.size - both);
+    if (score > top) { top = score; best = p; }
+  }
+  return best;
+}
+
+function contents(body) {
+  const heads = [...body.querySelectorAll('h2')].filter(x => x.id && !x.closest('table'));
+  if (heads.length < 3) return;
+  const toc = h('details', { class: 'q-toc' }, h('summary', {}, 'Contents'),
+    h('ol', {}, ...heads.map(x => h('li', {}, h('a', { href: '#' + encodeURIComponent(x.id) }, x.textContent)))));
+  toc.open = matchMedia('(min-width: 700px)').matches;
+  heads[0].closest('.mw-heading, .q-part')?.before(toc);
+  if (!toc.parentNode) heads[0].before(toc);
+}
+
+function missing(title) {
+  const bad = badTitle(title);
+  const box = h('textarea', { rows: 12, id: 'q-new', placeholder: `**${title}** is a` });
+  const say = h('p', { class: 'q-bad', role: 'alert' });
+  show(title, h('div', { class: 'q-head' }, h('h1', {}, title)),
+    h('p', {}, bad || 'This page doesn\'t exist yet. You can write it.'),
+    ...(bad ? [] : [h('form', { class: 'q-write', onsubmit: e => {
+      e.preventDefault();
+      send({ page: title, text: box.value }, say);
+    } }, h('label', { for: 'q-new' }, 'The article'), box, help(), h('p', { class: 'q-note' }, 'No private people. If it\'s someone you know, don\'t.'), say, h('button', {}, 'Save'))]));
+  footer(title, false);
+}
+
+const help = () => h('p', { class: 'q-note' }, h('code', {}, '[[Duck]]'), ' links to a page, ', h('code', {}, '**bold**'), ', ', h('code', {}, '*italic*'), ', ', h('code', {}, '## Heading'), ' on its own line. A blank line starts a new paragraph.');
+
+async function search(q) {
+  q = q.trim();
+  const low = q.toLowerCase();
+  const ours = index.pages.filter(p => p.title.toLowerCase().includes(low));
+  const exact = ours.find(p => p.title.toLowerCase() === low);
+  if (exact) return location.replace(href(exact.title));
+  const r = await ask({ action: 'query', list: 'search', srsearch: q, srlimit: '20', srprop: 'snippet' });
+  const theirs = r.query?.search || [];
+  if (theirs[0]?.title.toLowerCase() === low) return location.replace(href(theirs[0].title));
+  const text = s => new DOMParser().parseFromString(s, 'text/html').body.textContent;
+  show(q, h('div', { class: 'q-head' }, h('h1', {}, 'Search')),
+    h('ul', { class: 'q-list' }, ...ours.map(p => h('li', {}, h('a', { href: href(p.title) }, p.title))),
+      ...theirs.filter(t => !ours.some(p => p.title === t.title)).map(t => h('li', {}, h('a', { href: href(t.title) }, t.title), h('span', {}, text(t.snippet))))),
+    ...(badTitle(cleanTitle(q)) ? [] : [h('p', {}, 'Not here? ', h('a', { href: href(q) }, `Write "${cleanTitle(q)}"`), '.')]));
+  footer('', false);
+}
+
+async function random() {
+  const r = await ask({ action: 'query', list: 'random', rnnamespace: '0', rnlimit: '1' });
+  location.replace(href(r.query.random[0].title));
+}
+
+async function front() {
+  const go = t => h('a', { href: href(t) }, t);
+  const day = Math.floor(Date.now() / 864e5);
+  const pages = index.pages.filter(p => p.own);
+  const pick = pages.length ? pages[day % pages.length] : null;
+  const box = h('section', { class: 'q-today' });
+  show('', h('div', { class: 'q-front' },
+    h('div', {}, h('h1', {}, 'Welcome to Quackipedia'),
+      h('p', { class: 'q-say' }, 'The encyclopedia anyone can duck up. Say it ', h('b', {}, 'kwick-uh-PEE-dee-uh'), '.'),
+      h('p', {}, 'Look something up, press Edit and click on any part of it. Try ', go('Duck'), ', ', go('Moon'), ', ', go('Bread'), ' or ', go('Ohio'), '.'),
+      box),
+    h('section', { class: 'q-recent' }, h('h2', {}, 'Recently improved'),
+      index.pages.length ? h('ul', { class: 'q-list' }, ...index.pages.slice(0, 15).map(p => h('li', {}, go(p.title)))) : h('p', {}, 'Nothing yet.'))));
+  footer('', false);
+  if (!pick) return;
+  const f = await fetch(`edits/${slug(pick.title)}.json?v=${encodeURIComponent(pick.v)}`).then(r => r.json()).catch(() => null);
+  if (!f?.text) return;
+  box.append(h('h2', {}, 'Today\'s article'),
+    ...(/^[\w-]+\.svg$/.test(f.image || '') ? [h('img', { src: f.image, alt: '', width: 96, height: 107 })] : []),
+    ...own({ text: f.text.split(/\n{2,}/).filter(p => !p.startsWith('#')).slice(0, 2).join('\n\n') }).out.childNodes,
+    h('p', {}, h('a', { href: href(f.title) }, `Read all about ${f.title}`)));
+  box.querySelectorAll('.reference').forEach(x => x.remove());
+}
+
+// ---- editing ----------------------------------------------------------
+
+function startEdit() {
+  document.body.classList.add('q-editing');
+  $('q-edit').hidden = true;
+  for (const p of page.list) {
+    p.el.classList.add('q-can');
+    p.el.tabIndex = 0;
+    p.el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); open(p); });
+    p.el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === p.el) { e.preventDefault(); open(p); } });
+  }
+  drawBar();
+}
+
+let opened = null;
+
+function open(p) {
+  if (opened) return opened.box.querySelector('textarea').focus();
+  const start = p.own ? p.now ?? p.was : p.now ?? toMarkup(p.el);
+  const area = h('textarea', { 'aria-label': 'New text' });
+  area.value = start;
+  const say = h('p', { class: 'q-bad', role: 'alert' });
+  const close = () => { box.remove(); opened = null; p.el.hidden = p.now === ''; drawBar(); };
+  const keep = text => {
+    text = text.replace(/\r/g, '').trim();
+    if (text !== start.trim()) {
+      const bad = badSave({ page: page.title, edits: [edit(p, text)] }, list);
+      if (bad) { say.textContent = bad; return; }
+      apply(p, text);
+      changes.set(p, text);
+    }
+    close();
+    if (!p.el.hidden) p.el.focus();
+  };
+  const box = h('div', { class: 'q-box', onclick: e => e.stopPropagation(), onkeydown: e => {
+    if (e.key === 'Escape') close();
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) keep(area.value);
+  } }, area, say, h('div', { class: 'q-row' },
+    h('button', { type: 'button', onclick: () => keep(area.value) }, 'Done'),
+    h('button', { type: 'button', class: 'q-plain', onclick: close }, 'Cancel'),
+    h('button', { type: 'button', class: 'q-plain', onclick: () => keep('') }, 'Delete it')), help());
+  opened = { p, box };
+  if (/^(td|th|caption|li|dd|dt|figcaption)$/.test(p.el.localName)) {
+    // These can't have a box next to them, so it goes after the whole table or list.
+    (p.el.closest('table,ul,ol,dl,figure') || p.el).before(box);
+  } else { p.el.before(box); p.el.hidden = true; }
+  const fit = () => { area.style.height = 'auto'; area.style.height = Math.max(70, area.scrollHeight + 4) + 'px'; };
+  area.addEventListener('input', fit);
+  fit(); area.focus();
+  box.scrollIntoView({ block: 'nearest' });
+  drawBar();
+}
+
+const edit = (p, now) => {
+  const k = p.key || p;            // an edit that's already saved keeps its name
+  return { was: k.was, ...(k.n ? { n: k.n } : {}), now };
+};
+
+function drawBar() {
+  const n = changes.size;
+  bar.hidden = false;
+  bar.replaceChildren(
+    h('span', {}, opened ? 'Press Done when you\'re happy with it' : n ? `${n} change${n === 1 ? '' : 's'}` : 'Click any part of the page to change it'),
+    h('button', { type: 'button', disabled: !n || !!opened, onclick: () => send({ page: page.title, edits: [...changes].map(([p, t]) => edit(p, t)) }) }, 'Save'),
+    h('button', { type: 'button', class: 'q-plain', onclick: () => { if (!n || confirm('Throw your changes away?')) { changes = new Map(); location.reload(); } } }, 'Stop editing'));
+}
+
+addEventListener('beforeunload', e => { if (changes.size) e.preventDefault(); });
+
+/** GitHub keeps the edits: this fills in an issue, and the bot does the rest. */
+function send(save, say) {
+  const bad = badSave(save, list) || (save.edits?.length > MAX_EDITS ? 'Too many changes.' : '');
+  if (bad) {
+    if (say) say.textContent = bad; else alert(bad);
+    return;
+  }
+  const body = `Press **Create** below to save this. It's on the page in about a minute.\n\n\`\`\`json\n${JSON.stringify(save, null, 1)}\n\`\`\`\n`;
+  const url = b => git('issues/new?' + new URLSearchParams({ title: `[edit] ${save.page}`, body: b }));
+  const long = url(body).length > 7500;       // GitHub refuses longer links
+  const link = h('a', { class: 'q-go', href: long ? url('') : url(body), target: '_blank', rel: 'noopener' }, 'Open GitHub');
+  const kids = [h('h2', {}, 'One more step'),
+    h('p', {}, 'Edits are saved with GitHub, so you need an account there. ', long ? 'This one\'s big: copy it, open GitHub and paste it in the big box. Then press Create.' : 'It\'s all filled in already, just press Create.')];
+  if (long) {
+    const area = h('textarea', { rows: 5, readonly: true, 'aria-label': 'Your edit' });
+    area.value = body;
+    const copy = h('button', { type: 'button', onclick: async () => {
+      try { await navigator.clipboard.writeText(body); copy.textContent = 'Copied'; } catch { area.select(); copy.textContent = 'Press Ctrl+C'; }
+    } }, 'Copy');
+    kids.push(area, copy, ' ');
+  }
+  link.addEventListener('click', () => { changes = new Map(); });
+  kids.push(link, ' ', h('button', { type: 'button', class: 'q-plain', onclick: () => done.close() }, 'Close'));
+  done.replaceChildren(...kids);
+  done.showModal();
+}
+
+// ---- start ------------------------------------------------------------
+
+$('q-search').addEventListener('submit', e => {
+  e.preventDefault();
+  location.href = '?find=' + encodeURIComponent(new FormData(e.target).get('find'));
+});
+
+try {
+  index = await fetch('edits/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : index).catch(() => index);
+  if (params.get('p')) await article(params.get('p'));
+  else if (params.get('find')) { $('q-search').elements.find.value = params.get('find'); await search(params.get('find')); }
+  else if (params.has('random')) await random();
+  else await front();
+} catch (e) {
+  console.error(e);
+  show('Hang on', h('div', { class: 'q-head' }, h('h1', {}, 'Hang on')),
+    h('p', {}, e.message === 'busy' ? 'Too many pages at once. Wait a minute and reload.' : 'That page didn\'t load. Check your internet and reload.'));
+  footer('', false);
+}

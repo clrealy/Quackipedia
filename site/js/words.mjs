@@ -1,0 +1,3 @@
+// Blocked words, as hashes (see hash() in common.mjs) so none of them are written out here.
+// To add one: node bot/hash-word.mjs <word>
+export default new Set(["12t7ucwkuup","137gu5bs83x","151e9p12p1s","16xmqfxze3k","19wqs23dqjv","1aj488857gv","1bmcq9wfvyb","1bs6qvigxo2","1bwv704czb1","1bynkd1flav","1duinuekbrw","1i59lhb4cz0","1kfdix91tpk","1mvk3ss0qf8","1ntllclsdhj","1p6cy4zsvq","1stcheg892i","1v69wiafw66","203f4cis43s","20pqn2ul52w","21f97jcn91r","21m2kayp8h4","25gch0qp5r9","26swj232i95","2974rs2qyq2","29io4u9y554","29krqq48gq9","2an9oh2fhrj","2bfho0lj1lc","8etyf2yh3l","dkebjtdhd6","fczestqpo1","g68s6r4hz6","nfbfdvsr9d","o26wh2jrbz","odwcrgc5sr","pwgrswrf7h","r0ow3ioama","w3g2hkyjfd","yu7ia21spl","z8e4cdlrtk"]);

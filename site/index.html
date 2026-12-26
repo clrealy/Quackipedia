@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org https://wikimedia.org; connect-src 'self' https://en.wikipedia.org; base-uri 'none'; form-action 'self'">
+<title>Quackipedia</title>
+<meta name="description" content="The encyclopedia anyone can duck up.">
+<link rel="icon" href="john.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.mjs"></script>
+</head>
+<body>
+<header>
+  <a class="q-logo" href="./"><img src="john.svg" alt="" width="34" height="38"><span>Quackipedia</span></a>
+  <form id="q-search" role="search">
+    <input name="find" type="search" aria-label="Search Quackipedia" placeholder="Search" autocomplete="off" required>
+    <button>Search</button>
+  </form>
+  <a class="q-random" href="?random=">Random</a>
+</header>
+<main id="q-main"><p class="q-wait">Loading</p><noscript><p>Quackipedia needs JavaScript.</p></noscript></main>
+<footer id="q-foot"></footer>
+<div id="q-bar" hidden></div>
+<dialog id="q-done"></dialog>
+</body>
+</html>
