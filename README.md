@@ -1,6 +1,6 @@
 # Quackipedia
 
-*kwick-uh-PEE-dee-uh.* The encyclopedia anyone can duck up.
+*kwack-uh-PEE-dee-uh.* The encyclopedia anyone can duck up.
 
 Every page starts as the real Wikipedia article. Press Edit, click any part of it, and change it. There's no server: the site is on GitHub Pages and the edits are commits in this repo.
 
