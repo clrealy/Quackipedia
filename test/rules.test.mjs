@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { badSave, badText, badTitle, hash, merge, offLimits, readSave, slug, words } from '../site/js/common.mjs';
+import { badSave, badText, badTitle, hash, merge, links, offLimits, readSave, slug, words } from '../site/js/common.mjs';
+
+import { inside } from '../bot/links.mjs';
 
 const list = new Set(['blorp', 'zonk'].map(hash));       // stand-ins for real slurs
 const save = (now, was = 'A duck is a bird.') => ({ page: 'Duck', edits: [{ was, now }] });
@@ -34,6 +36,15 @@ test('broken saves', () => {
     assert.notEqual(badSave(s, list), '', JSON.stringify(s));
   assert.equal(readSave('hi'), null); assert.equal(readSave('```json\n{oops\n```'), null);
   assert.deepEqual(readSave('x\r\n```json\r\n{"page":"A"}\r\n```'), { page: 'A' });
+});
+test('links to websites', () => {
+  assert.equal(badText('see [the site](https://a.example/x?y=1)', '', list), '');
+  assert.match(badText('see [paypal.com](https://a.example)', '', list), /go like this/);
+  assert.match(badText('[bl0rp](https://a.example)', '', list), /slur/);
+  assert.match(badText('[x](http://a.com)', '', list), /go like this/);
+  assert.deepEqual(links('[a](https://a.example) [b](javascript:x) [a](https://a.example)'), ['https://a.example']);
+  for (const ip of ['127.0.0.1', '10.1.1.1', '169.254.169.254', '168.63.129.16', '::1', 'fd00::1', '::ffff:10.0.0.1']) assert.ok(inside(ip), ip);
+  for (const ip of ['140.82.112.3', '2606:4700::1']) assert.ok(!inside(ip), ip);
 });
 test('pages that are off limits', () => {
   const y = 2026;

@@ -3,7 +3,8 @@
 // queued run gets replaced by a newer one.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { badSave, cleanTitle, hash, merge, offLimits, readSave, slug } from '../site/js/common.mjs';
+import { badSave, cleanTitle, hash, links, merge, offLimits, readSave, slug } from '../site/js/common.mjs';
+import { scan } from './links.mjs';
 import list from '../site/js/words.mjs';
 
 const REPO = process.env.GITHUB_REPOSITORY;
@@ -85,6 +86,18 @@ async function judge(issue, crowded, force = false) {
     if (w.touchy) look = 'This one\'s about a real person or something serious';
   }
   if (lines('bot/locked.json').some(t => cleanTitle(t) === save.page) && !trusted) return { no: 'That page is locked.' };
+  // Websites that weren't on the page already get checked.
+  if (!force) {
+    const had = new Set(links(JSON.stringify(file || {}).replace(/\\"/g, '"')));
+    const fresh = links([save.text, ...(save.edits || []).map(e => e.now)].join('\n')).filter(l => !had.has(l));
+    if (fresh.length > 5) return { no: 'That\'s a lot of links. 5 at a time is the most.' };
+    for (const l of fresh) {
+      const r = await scan(l);
+      if (r.smite && !trusted) return { no: `${r.smite} You're banned from Quackipedia.`, smite: true };
+      if (r.smite || r.no) return { no: r.smite || r.no };
+      if (r.look && !trusted) look ||= r.look;
+    }
+  }
   const out = merge(file, save);
   if (typeof out === 'string') return { no: out };
   if (!trusted) {
@@ -136,6 +149,14 @@ for (const i of old) {
   if (i.state_reason === 'completed' && readSave(i.body)?.text !== undefined) made[who]++;
   if (i.created_at > hourAgo) { counts[who]++; total++; }
 }
+function ban(who, on) {
+  const now = lines('bot/banned.json'), rest = now.filter(u => u.toLowerCase() !== who.toLowerCase());
+  if (on === (rest.length < now.length)) return;
+  fs.writeFileSync('bot/banned.json', JSON.stringify(on ? [...rest, who] : rest, null, 1) + '\n');
+  git('add', 'bot/banned.json');
+  git('commit', '-q', '-m', `${on ? 'Ban' : 'Unban'} ${who}`);
+}
+
 const done = [];
 let handled = 0;
 
@@ -167,9 +188,11 @@ for (const issue of todo) {
   handled++;
   if (v.no) {
     console.log(`#${issue.number}: ${v.no}`);
+    if (v.smite) ban(who, true);
     done.push([issue.number, `${v.no}\n\n${MARK}${hash(issue.body || '')} -->`, 'not_planned']);
     continue;
   }
+  if (forced.has(issue.number)) ban(who, false);     // it was a mistake
   if (v.out) fs.writeFileSync(v.path, JSON.stringify(v.out, null, 1) + '\n');
   else fs.rmSync(v.path, { force: true });
   git('add', '-A', 'edits');

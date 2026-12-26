@@ -14,7 +14,7 @@ Only the changed paragraph is stored. The rest of the page always comes fresh fr
 
 ## What isn't allowed
 
-Slurs, private info (phone numbers, addresses, emails) and links to websites, unless the owner says ok. Everything else goes.
+Slurs, private info (phone numbers, addresses, emails) unless the owner says ok. Everything else goes.
 
 Pages about real people (alive, or died in the last ten years) and real tragedies can be edited, but each edit needs an OK from me first. Those are found by Wikipedia's categories.
 
@@ -22,6 +22,7 @@ Pages about real people (alive, or died in the last ten years) and real tragedie
 
 - The site is only files on GitHub Pages, so there's no server of ours to knock over.
 - One person gets 15 edits an hour and 3 new pages a day. The same page can't be made twice.
+- Every website somebody links to gets looked at (`bot/links.mjs`). If it's on [StevenBlack's lists](https://github.com/StevenBlack/hosts) of gambling, malware or adware sites, that person is banned on the spot. If it only looks like one, the edit is refused. If the bot can't open it, the owner decides. Saying `ok` also takes the ban back.
 - GitHub accounts younger than 3 days need an OK. So does everybody when there are more than 60 edits in an hour.
 
 The numbers are at the top of `bot/run.mjs`. None of this applies to the owner.

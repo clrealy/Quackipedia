@@ -123,7 +123,7 @@ export function toMarkup(el) {
 /** One line of markup -> nodes. `refs` has the part's own [1]s. */
 export function inline(text, refs = new Map()) {
   const out = document.createDocumentFragment();
-  const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|\*\*([^\n]+?)\*\*(?!\*)|\*([^*\n]+?)\*|(\[(?:\d{1,3}|[a-z]|note \d+)\])|(\n)|\[([^\][\n]+)\]\((https?:\/\/[^\s()<>"]+)\)/g;
+  const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|\*\*([^\n]+?)\*\*(?!\*)|\*([^*\n]+?)\*|(\[(?:\d{1,3}|[a-z]|note \d+)\])|(\n)|\[([^\][\n]+)\]\((https:\/\/[^\s()<>"]+)\)/g;
   let at = 0;
   for (const m of text.matchAll(re)) {
     out.append(text.slice(at, m.index));

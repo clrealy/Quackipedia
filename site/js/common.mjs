@@ -93,15 +93,20 @@ const PRIVATE = [
   [/https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|net|org|io|gg|xyz|ru|co|me|ly|app|dev|shop|bet|casino|info|biz|tv)\b/gi, 'a web link'],
 ];
 
+/** [words](https://site.com) -> the site. The bot looks at each one. */
+const LINK = /\[([^\][\n]+)\]\((https:\/\/[^\s()<>"]+)\)/g;
+export const links = s => [...new Set([...String(s ?? '').matchAll(LINK)].map(m => m[2]))];
+
 /** What's wrong with new text, or ''. Only what the change ADDS counts:
  *  an article that already has a phone number in it can still be edited. */
 export function badText(now, was, list, force) {
   if (typeof now !== 'string' || typeof was !== 'string') return 'That change is broken. Try it again from the site.';
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u202a-\u202e\u2066-\u2069]/.test(now)) return 'There are hidden characters in that text.';
   if (force) return '';          // the owner looked at it and said ok
+  now = now.replace(LINK, '$1 '); was = was.replace(LINK, '$1 ');
   if (slurs(now, list) > slurs(was, list)) return 'That has a slur in it. You can write almost anything here, just not that.';
   for (const [re, what] of PRIVATE) {
-    if ((now.match(re) || []).length > (was.match(re) || []).length) return `That adds ${what}, which isn't allowed here.`;
+    if ((now.match(re) || []).length > (was.match(re) || []).length) return what === 'a web link' ? 'Links to websites go like this: [words](https://site.com)' : `That adds ${what}, which isn't allowed here.`;
   }
   return '';
 }
