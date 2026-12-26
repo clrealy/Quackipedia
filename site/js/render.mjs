@@ -162,7 +162,7 @@ export function apply(part, now) {
   el.hidden = !now.trim();
   let last = el;
   for (const p of paras.slice(1)) {
-    const x = h(el.localName === 'li' ? 'li' : 'p', {}, inline(p, refs));
+    const x = el.localName !== 'li' && /^#{2,3} /.test(p) ? ownPart(p) : h(el.localName === 'li' ? 'li' : 'p', {}, inline(p, refs));
     last.after(x); last = x; part.extra.push(x);
   }
 }

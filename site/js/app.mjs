@@ -223,54 +223,90 @@ function recent() {
 
 // ---- editing ----------------------------------------------------------
 
+let owners = new Map();        // a piece of the page -> the part it belongs to
+
+/** Marks what can be clicked. A part can have more pieces once somebody
+ *  added paragraphs to it. */
+function mark(p) {
+  for (const el of [p.el, ...(p.extra || [])]) {
+    owners.set(el, p);
+    el.classList.add('q-can');
+    el.tabIndex = 0;
+  }
+}
+
 function startEdit() {
   document.body.classList.add('q-editing');
   $('q-edit').disabled = true;
   $('q-tabs').firstChild.className = '';
   $('q-edit').parentNode.className = 'q-on';
-  for (const p of page.list) {
-    p.el.classList.add('q-can');
-    p.el.tabIndex = 0;
-    p.el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); open(p); });
-    p.el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === p.el) { e.preventDefault(); open(p); } });
-  }
+  page.list.forEach(mark);
+  const hit = e => {
+    if (e.target.closest('.q-box')) return;
+    const el = e.target.closest('.q-can');
+    if (!el || !owners.has(el)) return;
+    if (e.type === 'keydown' && (e.key !== 'Enter' || e.target !== el)) return;
+    e.preventDefault();
+    open(owners.get(el));
+  };
+  main.addEventListener('click', hit);
+  main.addEventListener('keydown', hit);
   drawBar();
 }
 
 let opened = null;
 
 function open(p) {
-  if (opened) return opened.box.querySelector('textarea').focus();
+  // Clicking somewhere else finishes the one that's open.
+  if (opened && !opened.finish()) return;
   const start = p.name ? p.now : p.own ? p.now ?? p.was : p.now ?? toMarkup(p.el);
   const area = h('textarea', { 'aria-label': 'New text' });
   area.value = start;
   const say = h('p', { class: 'q-bad', role: 'alert' });
-  const close = () => { box.remove(); opened = null; p.el.hidden = p.now === ''; drawBar(); };
+  let inside = null, row = null;
+  const restore = () => {
+    box.remove(); row?.remove();
+    if (inside) p.el.replaceChildren(...inside);
+    inside = null;
+    p.extra?.forEach(x => { x.hidden = false; });
+    p.el.hidden = p.now === '';
+  };
+  const close = () => { restore(); opened = null; mark(p); drawBar(); };
   const keep = text => {
     text = p.name ? text.replace(/\s+/g, ' ').trim() : text.replace(/\r/g, '').trim();
     if (text !== start.trim()) {
       const one = p.name ? { page: page.title, name: text } : { page: page.title, edits: [edit(p, text)] };
       const bad = badSave(one, list);
-      const put = () => { if (p.name) p.el.textContent = p.now = text; else apply(p, text); changes.set(p, text); };
-      if (bad) { flag(say, bad, one, () => { put(); close(); }); return; }
+      const put = () => { restore(); if (p.name) p.el.textContent = p.now = text; else apply(p, text); changes.set(p, text); };
+      if (bad) { flag(say, bad, one, () => { put(); close(); }); box.scrollIntoView({ block: 'nearest' }); return false; }
       put();
     }
     close();
-    if (!p.el.hidden) p.el.focus();
+    return true;
   };
-  const box = h('div', { class: 'q-box', onclick: e => e.stopPropagation(), onkeydown: e => {
+  const fit = () => { area.style.height = 'auto'; area.style.height = Math.max(64, area.scrollHeight + 4) + 'px'; };
+  const small = /^(td|th|caption|figcaption)$/.test(p.el.localName);
+  const box = h('div', { class: 'q-box', onkeydown: e => {
     if (e.key === 'Escape') close();
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) keep(area.value);
   } }, area, say, h('div', { class: 'q-row' },
-    h('button', { type: 'button', onclick: () => keep(area.value) }, 'Done'),
+    h('button', { type: 'button', onclick: () => { if (keep(area.value) && !p.el.hidden) p.el.focus(); } }, 'Done'),
+    ...(p.name || small ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: () => {
+      area.value = area.value.trimEnd() + '\n\n';
+      fit(); area.focus(); area.selectionStart = area.value.length;
+    } }, p.el.localName === 'li' ? 'Add one under it' : 'Add a paragraph under it')]),
     h('button', { type: 'button', class: 'q-plain', onclick: close }, 'Cancel'),
-    ...(p.name ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: () => keep('') }, 'Delete it')])), ...(p.name ? [] : [help()]));
-  opened = { p, box };
-  if (/^(td|th|caption|li|dd|dt|figcaption)$/.test(p.el.localName)) {
-    // These can't have a box next to them, so it goes after the whole table or list.
-    (p.el.closest('table,ul,ol,dl,figure') || p.el).before(box);
+    ...(p.name ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: () => keep('') }, 'Delete it')])), ...(p.name || small ? [] : [help()]));
+  opened = { p, finish: () => keep(area.value) };
+  // The box opens right where the text is.
+  if (/^(td|th)$/.test(p.el.localName)) {
+    row = h('tr', {}, h('td', { colspan: 99 }, box));
+    p.el.closest('tr').after(row);
+  } else if (/^(li|dd|dt|caption|figcaption)$/.test(p.el.localName)) {
+    inside = [...p.el.childNodes];
+    p.el.replaceChildren(box);
   } else { p.el.before(box); p.el.hidden = true; }
-  const fit = () => { area.style.height = 'auto'; area.style.height = Math.max(70, area.scrollHeight + 4) + 'px'; };
+  p.extra?.forEach(x => { x.hidden = true; });
   area.addEventListener('input', fit);
   fit(); area.focus();
   box.scrollIntoView({ block: 'nearest' });
@@ -286,7 +322,7 @@ function drawBar() {
   const n = changes.size;
   bar.hidden = false;
   bar.replaceChildren(
-    h('span', {}, opened ? 'Press Done when you\'re happy with it' : n ? `${n} change${n === 1 ? '' : 's'}` : 'Click any part of the page to change it'),
+    h('span', {}, opened ? 'Press Done when you\'re happy with it' : n ? `${n} change${n === 1 ? '' : 's'}` : 'Click any part of the page to change it or add under it'),
     h('button', { type: 'button', disabled: !n || !!opened, onclick: () => {
       const top = [...changes].find(([p]) => p.name), rest = [...changes].filter(([p]) => !p.name);
       send({ page: page.title, ...(top ? { name: top[1] } : {}), ...(rest.length ? { edits: rest.map(([p, t]) => edit(p, t)) } : {}) });
