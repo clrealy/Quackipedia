@@ -31,6 +31,7 @@ The numbers are at the top of `bot/run.mjs`. None of this applies to the owner.
 
 | To do this | Do this |
 | --- | --- |
+| Add your own art | Upload it to `site/art/`, then press Add a picture while editing |
 | Undo an edit | Press History on the page, open the commit, revert it |
 | Reset a page | Delete its file in `edits/` |
 | Lock a page | Add its title to `bot/locked.json`: `["Duck"]` |
@@ -41,6 +42,10 @@ The numbers are at the top of `bot/run.mjs`. None of this applies to the owner.
 | Ban someone | Add their GitHub name to `bot/banned.json`, or block them on GitHub |
 | Block a word | `node bot/hash-word.mjs <word>`, then add what it prints to `site/js/words.mjs` |
 | Read reports | They're issues called `[report] Page name` |
+
+## Not getting a thousand emails
+
+GitHub emails the owner about every issue. Press **Watch** at the top of the repo and pick **Participating and @mentions**. Then only two things send an email: a report, and an edit that's waiting for an OK (once, not again until the waiting ones are dealt with).
 
 ## Trying it on your computer
 

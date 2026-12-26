@@ -3,7 +3,7 @@
 // queued run gets replaced by a newer one.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { badSave, cleanTitle, hash, links, merge, offLimits, readSave, slug } from '../site/js/common.mjs';
+import { badSave, cleanTitle, hash, links, merge, offLimits, pictures, readSave, slug } from '../site/js/common.mjs';
 import { scan } from './links.mjs';
 import list from '../site/js/words.mjs';
 
@@ -91,6 +91,12 @@ async function judge(issue, crowded, force = false) {
     const had = new Set(links(JSON.stringify(file || {}).replace(/\\"/g, '"')));
     const fresh = links([save.text, ...(save.edits || []).map(e => e.now), ...(save.facts || []).flat()].join('\n')).filter(l => !had.has(l));
     if (fresh.length > 5) return { no: 'That\'s a lot of links. 5 at a time is the most.' };
+    const seen = pictures([file?.text, ...(file?.edits || []).map(e => e.now), ...(file?.facts || []).flat()].join('\n'));
+    for (const f of pictures([save.text, ...(save.edits || []).map(e => e.now), ...(save.facts || []).flat()].join('\n'))) {
+      if (seen.includes(f)) continue;
+      if (/^art\//i.test(f)) { if (!fs.existsSync(`site/art/${f.slice(4)}`)) return { no: `There's no picture called ${f.slice(4)}. It has to be uploaded first.` }; }
+      else if (!trusted) look ||= 'There\'s a new picture in it';
+    }
     for (const l of fresh) {
       const r = await scan(l);
       if (r.smite && !trusted) return { no: `${r.smite} You're banned from Quackipedia.`, smite: true };
@@ -159,6 +165,7 @@ function ban(who, on) {
 
 const done = [];
 let handled = 0;
+let pinged = todo.some(i => i.comments);
 
 // The bot said no, but the owner said ok under it: then it goes in.
 const forced = new Set();
@@ -178,7 +185,12 @@ for (const issue of todo) {
   try {
     if (forced.has(issue.number)) v = await judge(issue, false, true);
     else v = ++counts[who] > PER_HOUR && !boss(issue) ? { no: 'That\'s a lot of edits. Take a break and try again in an hour.' } : await judge(issue, ++total > CROWD);
-    if (v.wait) await gh(`issues/${issue.number}/comments`, 'POST', { body: v.wait });
+    if (v.wait) {
+      // One email for the owner, not one per edit: nobody gets pinged again
+      // until everything that's waiting has been looked at.
+      await gh(`issues/${issue.number}/comments`, 'POST', { body: pinged ? v.wait : `@${REPO.split('/')[0]} ${v.wait}` });
+      pinged = true;
+    }
   } catch (e) {
     // Can't check it right now: leave it open, the hourly run tries again.
     console.log(`#${issue.number}: ${e.message}`);
@@ -200,7 +212,7 @@ for (const issue of todo) {
     git('commit', '-q', `--author=${who} <${issue.user.id}+${who}@users.noreply.github.com>`, '-m', `${v.page}\n\nIssue #${issue.number}`);
   }
   console.log(`#${issue.number}: saved ${v.path}`);
-  done.push([issue.number, 'Saved. It\'s on the page in about a minute.', 'completed']);
+  done.push([issue.number, '', 'completed']);
 }
 
 if (!process.env.QUACK_NO_PUSH && git('log', '--oneline', '@{u}..HEAD')) {
@@ -215,7 +227,7 @@ if (!process.env.QUACK_NO_PUSH && git('log', '--oneline', '@{u}..HEAD')) {
 // Only say "saved" once it really is.
 for (const [n, text, reason] of done) {
   try {
-    await gh(`issues/${n}/comments`, 'POST', { body: text });
+    if (text) await gh(`issues/${n}/comments`, 'POST', { body: text });   // no comment when it worked: that's one email less
     await gh(`issues/${n}`, 'PATCH', { state: 'closed', state_reason: reason });
   } catch (e) { console.log(`#${n}: ${e.message}`); }
 }

@@ -6,7 +6,7 @@ const WIKI = 'https://en.wikipedia.org/w/api.php';
 const $ = id => document.getElementById(id);
 const main = $('q-main'), bar = $('q-bar'), done = $('q-done'), foot = $('q-foot');
 const params = new URLSearchParams(location.search);
-let index = { repo: 'clrealy/Quackipedia', locked: [], pages: [] };
+let index = { repo: 'clrealy/Quackipedia', locked: [], pages: [], art: [] };
 let changes = new Map();       // part -> new text
 let page = null;               // { title, own, list }
 
@@ -80,7 +80,7 @@ async function article(want) {
     locked ? ['Locked'] : ['Edit', startEdit],
     ...(hit ? [['History', past]] : []));
   $('q-tools').replaceChildren(h('h2', {}, 'This page'), h('ul', {},
-    h('li', {}, h('a', { href: git('issues/new?' + new URLSearchParams({ title: `[report] ${title}`, body: 'What\'s wrong with this page?\n\n' })) }, 'Report it'))));
+    h('li', {}, h('a', { href: git('issues/new?' + new URLSearchParams({ title: `[report] ${title}`, body: `What's wrong with this page?\n\n\n\n@${index.repo.split('/')[0]}` })) }, 'Report it'))));
   $('q-tools').hidden = false;
   const top = h('h1', {}, hit?.name || title);
   items.unshift({ el: top, was: title, now: hit?.name || title, name: true });
@@ -163,7 +163,7 @@ function flag(say, why, save, go = () => send(save, say)) {
   say.replaceChildren(why, ...(badSave(save, list, true) ? [] : [' ', h('button', { type: 'button', class: 'q-plain', onclick: () => { say.textContent = ''; go(); } }, 'It\'s a mistake, ask anyway')]));
 }
 
-const help = () => h('p', { class: 'q-note' }, h('code', {}, '[[Duck]]'), ' links to a page, ', h('code', {}, '[words](https://site.com)'), ' to a website, ', h('code', {}, '**bold**'), ', ', h('code', {}, '*italic*'), ', ', h('code', {}, '## Heading'), ' on its own line. A blank line starts a new paragraph.');
+const help = () => h('p', { class: 'q-note' }, h('code', {}, '[[Duck]]'), ' links to a page, ', h('code', {}, '[words](https://site.com)'), ' to a website, ', h('code', {}, '**bold**'), ', ', h('code', {}, '*italic*'), ', ', h('code', {}, '## Heading'), ' on its own line, ', h('code', {}, '[1]'), ' points at a reference. A blank line starts a new paragraph.');
 
 async function search(q) {
   q = q.trim();
@@ -255,6 +255,21 @@ function startEdit() {
   drawBar();
 }
 
+/** Picking a picture: one from site/art, or one from Wikimedia Commons. */
+function choose(put) {
+  const mine = h('select', { 'aria-label': 'Picture' }, h('option', { value: '' }, 'Pick one'), ...(index.art || []).map(f => h('option', { value: f }, f)));
+  const theirs = h('input', { 'aria-label': 'Wikimedia Commons file', placeholder: 'File:Duck.jpg' });
+  const words = h('input', { 'aria-label': 'Caption', placeholder: 'What it says under the picture' });
+  return h('div', { class: 'q-pick', hidden: true },
+    h('p', {}, 'Your own art: ', h('a', { href: git('upload/main/site/art'), target: '_blank', rel: 'noopener' }, 'upload it to GitHub'), ', wait a minute, reload, then pick it here.'),
+    mine, h('p', {}, 'Or one from ', h('a', { href: 'https://commons.wikimedia.org/', target: '_blank', rel: 'noopener' }, 'Wikimedia Commons'), ':'), theirs, h('p', {}, 'Caption:'), words,
+    h('div', { class: 'q-row' }, h('button', { type: 'button', onclick: () => {
+      const f = theirs.value.trim().replace(/^.*\/(?=File:)/i, '').replace(/^(?!File:)/i, 'File:');
+      const file = mine.value ? `art/${mine.value}` : theirs.value.trim() ? f : '';
+      if (file) put(`![${words.value.replace(/[\][\n]/g, '')}](${file})`);
+    } }, 'Put it in')));
+}
+
 /** For pages of ours: a box, when there isn't one yet. */
 function tools() {
   if (!page.own || page.facts.length) return '';
@@ -317,6 +332,10 @@ function open(p) {
   };
   const fit = () => { area.style.height = 'auto'; area.style.height = Math.max(64, area.scrollHeight + 4) + 'px'; };
   const small = /^(td|th|caption|figcaption)$/.test(p.el.localName);
+  const pick = p.name ? '' : choose(text => {
+    area.value = p.fact ? text : `${area.value.trimEnd()}\n\n${text}`.trim();
+    fit(); area.focus();
+  });
   const box = h('div', { class: 'q-box', onkeydown: e => {
     if (e.key === 'Escape') close();
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) keep(area.value);
@@ -332,13 +351,14 @@ function open(p) {
       area.value = area.value.trimEnd() + '\n\n';
       fit(); area.focus(); area.selectionStart = area.value.length;
     } }, p.el.localName === 'li' ? 'Add one under it' : 'Add a paragraph under it')]),
+    ...(p.name || p.col === 0 || (small && !p.fact) || p.el.localName === 'li' ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: e => { e.target.hidden = true; pick.hidden = false; } }, 'Add a picture')]),
     h('button', { type: 'button', class: 'q-plain', onclick: close }, 'Cancel'),
     ...(p.name ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: () => {
       if (!p.fact) { keep(''); return; }
       close();
       page.facts.splice(page.facts.indexOf(p.row), 1);
       changes.set('facts', true); drawFacts(); drawBar();
-    } }, p.fact ? 'Delete row' : 'Delete it')])), ...(p.name || small ? [] : [help()]));
+    } }, p.fact ? 'Delete row' : 'Delete it')])), pick, ...(p.name || small ? [] : [help()]));
   opened = { p, finish: () => keep(area.value) };
   // The box opens right where the text is.
   if (/^(td|th)$/.test(p.el.localName)) {

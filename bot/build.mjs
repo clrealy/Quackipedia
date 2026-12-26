@@ -26,6 +26,7 @@ for (const f of fs.readdirSync('edits').filter(f => f.endsWith('.json'))) {
 pages.sort((a, b) => b.at - a.at || a.title.localeCompare(b.title));
 fs.writeFileSync('_site/edits/index.json', JSON.stringify({
   repo: process.env.GITHUB_REPOSITORY || 'clrealy/Quackipedia',
+  art: fs.readdirSync('site/art').filter(f => /\.(png|jpe?g|gif|webp|svg)$/i.test(f)),
   locked: JSON.parse(fs.readFileSync('bot/locked.json', 'utf8')).map(cleanTitle),
   pages,
 }));

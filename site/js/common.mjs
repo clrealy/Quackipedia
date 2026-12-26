@@ -97,6 +97,12 @@ const PRIVATE = [
 const LINK = /\[([^\][\n]+)\]\((https:\/\/[^\s()<>"]+)\)/g;
 export const links = s => [...new Set([...String(s ?? '').matchAll(LINK)].map(m => m[2]))];
 
+/** ![caption](art/duck.png) or ![caption](File:Duck.jpg), alone in its paragraph.
+ *  art/ is site/art in the repo, File: is Wikimedia Commons. */
+const PIC = /^!\[([^\]\n]*)\]\(((?:art\/|File:)[^/\\<>"|#?\n]+\.(?:png|jpe?g|gif|webp|svg))\)$/i;
+export const picture = s => { const m = PIC.exec(String(s ?? '').trim()); return m && { caption: m[1], file: m[2] }; };
+export const pictures = s => String(s ?? '').split('\n').map(picture).filter(Boolean).map(p => p.file);
+
 /** What's wrong with new text, or ''. Only what the change ADDS counts:
  *  an article that already has a phone number in it can still be edited. */
 export function badText(now, was, list, force) {

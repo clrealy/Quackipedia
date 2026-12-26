@@ -94,6 +94,7 @@ test('issues become commits', async () => {
   assert.deepEqual(closed, { 1: 'completed', 3: 'not_planned', 4: 'completed', 5: 'completed', 7: 'not_planned', 9: 'completed', 10: 'completed', 11: 'not_planned', 12: 'completed', 14: 'completed', 15: 'not_planned', 16: 'completed', 17: 'completed', 20: 'completed', 30: 'completed', 31: 'not_planned', 32: 'not_planned', 33: 'not_planned', 34: 'not_planned', 40: 'not_planned', 41: 'completed', 42: 'completed', 43: 'not_planned' });
   assert.ok(!execFileSync('find', [dir, '-name', 'pwned'], { encoding: 'utf8' }));
   assert.match(git('log', '--format=%an %s'), /ann John\nann \.\.\/`touch/);
+  assert.equal(Object.values(said).filter(t => t.startsWith('@o ')).length <= 1, true); assert.equal(said[1], undefined, 'quiet when it works');
   assert.equal(git('status', '--porcelain'), '');
 
   assert.match(said[31], /list of gambling.*banned/); assert.match(said[34], /evil\.example is on a list of malware.*banned/); assert.match(said[40], /can't edit/);

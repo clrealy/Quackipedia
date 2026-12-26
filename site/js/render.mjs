@@ -1,7 +1,7 @@
 // Text in, page parts out. Nothing here ever sets innerHTML: Wikipedia's
 // page is parsed off to the side and rebuilt from a short list of allowed
 // tags, and people's edits only become text, links, bold and italics.
-import { cleanTitle, squash } from './common.mjs';
+import { cleanTitle, picture, squash } from './common.mjs';
 
 export const h = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -158,24 +158,45 @@ export function apply(part, now) {
   const refs = new Map([...box.querySelectorAll('.reference')].map(r => [squash(r.textContent), r]));
   const many = /^(p|h\d|li|blockquote)$/.test(el.localName);
   const paras = many ? now.trim().split(/\n{2,}/) : [now.trim().replace(/\n{2,}/g, '\n')];
-  el.replaceChildren(inline(paras[0], refs));
+  el.replaceChildren(el.localName === 'p' && picture(paras[0]) ? figure(picture(paras[0])) : inline(paras[0], refs));
   el.hidden = !now.trim();
   let last = el;
   for (const p of paras.slice(1)) {
-    const x = el.localName !== 'li' && /^#{2,3} /.test(p) ? ownPart(p) : h(el.localName === 'li' ? 'li' : 'p', {}, inline(p, refs));
+    const x = el.localName !== 'li' && (/^#{2,3} /.test(p) || picture(p)) ? ownPart(p) : h(el.localName === 'li' ? 'li' : 'p', {}, inline(p, refs));
     last.after(x); last = x; part.extra.push(x);
   }
 }
 
+const noted = { get: m => h('sup', { class: 'reference' }, h('a', { href: '#cite_note-' + m.slice(1, -1) }, m)) };
 function ownPart(text) {
+  const p = picture(text);
+  if (p) return figure(p);
+  // [1] Where it's from
+  const lines = text.split('\n').map(l => /^\[(\d{1,3})\] +(.+)$/.exec(l.trim()));
+  if (lines.every(Boolean)) return h('div', { class: 'q-refs' }, ...lines.map(l => h('div', { id: `cite_note-${l[1]}` }, h('span', {}, `${l[1]}.`), h('span', {}, inline(l[2])))));
   const m = /^(#{2,3}) +(.+)$/.exec(text);
-  return m ? h(m[1].length === 2 ? 'h2' : 'h3', { id: squash(m[2]).replace(/ /g, '_').replace(/^q-/i, '') }, inline(m[2])) : h('p', {}, inline(text));
+  return m ? h(m[1].length === 2 ? 'h2' : 'h3', { id: squash(m[2]).replace(/ /g, '_').replace(/^q-/i, '') }, inline(m[2])) : h('p', {}, inline(text, noted));
 }
+
+/** A picture and who made it. */
+function pic({ file, caption }) {
+  const mine = /^art\//i.test(file), name = encodeURIComponent(file.replace(/^(art\/|File:)/i, '').trim().replace(mine ? /$^/ : / /g, '_'));
+  const img = h('img', { alt: caption || file.replace(/^\w+[/:]/, ''), src: mine ? `art/${name}` : `https://commons.wikimedia.org/wiki/Special:FilePath/${name}?width=500` });
+  return [mine ? img : h('a', { href: `https://commons.wikimedia.org/wiki/File:${name}`, target: '_blank', rel: 'noopener' }, img), caption];
+}
+const figure = p => { const [img, caption] = pic(p); return h('figure', { class: 'q-pic' }, img, ...(caption ? [h('figcaption', {}, inline(caption))] : [])); };
 
 /** The info box of a page of ours, and its cells for editing. */
 export function factBox(title, facts) {
   const body = h('tbody', {}, h('tr', {}, h('th', { colspan: 2, class: 'infobox-above' }, title))), cells = [];
   for (const row of facts) {
+    const p = picture(row[1]);
+    if (p) {
+      const [img, caption] = pic(p), el = h('td', { colspan: 2, class: 'infobox-image' }, img, ...(caption ? [h('div', { class: 'infobox-caption' }, inline(caption))] : []));
+      cells.push({ el, row, col: 1, fact: true });
+      body.append(h('tr', {}, el));
+      continue;
+    }
     const els = [h('th', {}, inline(row[0])), h('td', {}, inline(row[1] || '\u00a0'))];
     els.forEach((el, col) => cells.push({ el, row, col, fact: true }));
     body.append(h('tr', {}, ...els));

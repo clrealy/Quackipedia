@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { badSave, badText, badTitle, hash, merge, links, offLimits, readSave, slug, words } from '../site/js/common.mjs';
+import { badSave, badText, badTitle, hash, merge, links, offLimits, pictures, readSave, slug, words } from '../site/js/common.mjs';
 
 import { inside } from '../bot/links.mjs';
 
@@ -36,6 +36,10 @@ test('broken saves', () => {
     assert.notEqual(badSave(s, list), '', JSON.stringify(s));
   assert.equal(readSave('hi'), null); assert.equal(readSave('```json\n{oops\n```'), null);
   assert.deepEqual(readSave('x\r\n```json\r\n{"page":"A"}\r\n```'), { page: 'A' });
+});
+test('pictures', () => {
+  assert.deepEqual(pictures('![a duck](art/my duck (1).png)\n\n![](File:Duck.jpg)\nsee ![x](art/y.png) here'), ['art/my duck (1).png', 'File:Duck.jpg']);
+  for (const s of ['![x](https://evil.example/a.png)', '![x](art/../../a.png)', '![x](art/a.html)', '![x](art/a.png?x.png)']) assert.deepEqual(pictures(s), [], s);
 });
 test('info boxes', () => {
   const own = { title: 'John', facts: [['Species', 'Duck']], text: 'a' }, s = { page: 'John', facts: [['Species', 'Goose'], ['Soap', 'Yes']], had: own.facts };

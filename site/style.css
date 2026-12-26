@@ -105,3 +105,6 @@ cite{font-style:normal}
 .q-editing .q-can:is(p,h1,h2,h3,h4,h5,blockquote,div){display:flow-root}
 .q-editing .q-body li.q-can{display:flow-root list-item}
 .q-box{display:flow-root}td .q-box,figcaption .q-box,caption .q-box{padding:6px;margin:0;font-weight:normal;text-align:left}
+.q-pic img{display:block;width:250px}.infobox-image img{margin:0 auto}
+.q-refs{font-size:12.6px}.q-refs>div{display:flex;gap:6px;margin-bottom:2px}.q-refs>div:target,.references li:target{background:var(--head)}
+.q-pick{border-top:1px solid var(--edge);margin-top:10px}.q-pick p{margin:8px 0 3px!important}.q-pick select{font:14px var(--sans);padding:5px;width:100%;background:var(--page);color:var(--ink);border:1px solid var(--edge)}
