@@ -11,8 +11,8 @@ const REPO = process.env.GITHUB_REPOSITORY;
 const API = process.env.GITHUB_API_URL || 'https://api.github.com';
 const WIKI = process.env.QUACK_WIKI || 'https://en.wikipedia.org/w/api.php';
 const BOT = 'github-actions[bot]';
-const PER_HOUR = 15;                 // edits from one person
-const PAGES_A_DAY = 3;               // new pages from one person
+const PER_HOUR = 20;                 // edits from one person
+const PAGES_A_DAY = 5;               // new pages from one person
 const CROWD = 60;                    // edits an hour from everybody; after that they wait for an OK
 const NEW_ACCOUNT = 3 * 864e5;       // GitHub accounts younger than this wait for an OK
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim();

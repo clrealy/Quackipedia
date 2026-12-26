@@ -30,8 +30,8 @@ test('issues become commits', async () => {
     issue(11, 'ann', '[edit] Famous Person', { page: 'Famous Person', edits: [{ was: 'x', now: 'sneaky' }] }, { comments: 2 }),
     issue(12, 'boss', '[edit] Famous Person', { page: 'Famous Person', edits: [{ was: 'z', now: 'by the boss' }] }, { author_association: 'OWNER' }),
     issue(13, 'baby', '[edit] Duck', { page: 'Duck', edits: [{ was: 'x', now: 'y' }] }),
-    ...[14, 15, 16, 17].map(n => issue(n, 'spam', `[edit] Bar ${n}`, { page: `Bar ${n}`, text: `I went to a bar ${n === 15 ? 14 : n}` })),
-    issue(18, 'spam', '[edit] Bar 18', { page: 'Bar 18', text: 'I went to a bar 18' }),
+    ...[14, 15, 16, 17, 41, 42].map(n => issue(n, 'spam', `[edit] Bar ${n}`, { page: `Bar ${n}`, text: `I went to a bar ${n === 15 ? 14 : n}` })),
+    issue(43, 'spam', '[edit] Bar 43', { page: 'Bar 43', text: 'I went to a bar 43' }),
     ...[['good.example', 'cy'], ['bets.example', 'gil'], ['sub.bets.example', 'cy'], ['smelly.example', 'cy'], ['hop.example', 'hal'], ['asleep.example', 'cy'], ['short.example', 'cy']]
       .map(([s, who], i) => issue(30 + i, who, '[edit] Duck', { page: 'Duck', edits: [{ was: `link ${s}`, now: `see [this](https://${s}/)` }] })),
     issue(40, 'gil', '[edit] Duck', { page: 'Duck', edits: [{ was: 'x', now: 'y' }] }),
@@ -88,10 +88,10 @@ test('issues become commits', async () => {
   assert.match(said[21], /changed after I said no/); assert.equal(said[22], undefined);
   assert.match(fs.readFileSync(path.join(dir, 'edits/John.json'), 'utf8'), /two\*\* ducks/);
   assert.match(said[2], /needs an OK/); assert.match(said[13], /really new/); assert.match(said[11], /changed after/);
-  assert.match(said[15], /exact page/); assert.match(said[18], /3 new pages/);
+  assert.match(said[15], /exact page/); assert.match(said[43], /5 new pages/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'edits/Famous_Person.json'))).edits.map(e => e.now), ['approved', 'by the boss']); assert.match(said[3], /can't edit/); assert.match(said[7], /couldn't find/);
   assert.equal(said[6], undefined); assert.equal(said[8], undefined, 'waits when Wikipedia is down');
-  assert.deepEqual(closed, { 1: 'completed', 3: 'not_planned', 4: 'completed', 5: 'completed', 7: 'not_planned', 9: 'completed', 10: 'completed', 11: 'not_planned', 12: 'completed', 14: 'completed', 15: 'not_planned', 16: 'completed', 17: 'completed', 18: 'not_planned', 20: 'completed', 30: 'completed', 31: 'not_planned', 32: 'not_planned', 33: 'not_planned', 34: 'not_planned', 40: 'not_planned' });
+  assert.deepEqual(closed, { 1: 'completed', 3: 'not_planned', 4: 'completed', 5: 'completed', 7: 'not_planned', 9: 'completed', 10: 'completed', 11: 'not_planned', 12: 'completed', 14: 'completed', 15: 'not_planned', 16: 'completed', 17: 'completed', 20: 'completed', 30: 'completed', 31: 'not_planned', 32: 'not_planned', 33: 'not_planned', 34: 'not_planned', 40: 'not_planned', 41: 'completed', 42: 'completed', 43: 'not_planned' });
   assert.ok(!execFileSync('find', [dir, '-name', 'pwned'], { encoding: 'utf8' }));
   assert.match(git('log', '--format=%an %s'), /ann John\nann \.\.\/`touch/);
   assert.equal(git('status', '--porcelain'), '');

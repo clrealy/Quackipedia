@@ -149,7 +149,7 @@ function write(title = '') {
     ...(bad ? [] : [h('form', { class: 'q-write', onsubmit: save },
       ...(title ? [] : [h('label', { for: 'q-title' }, 'Title'), name]),
       h('label', { for: 'q-new' }, 'The article'), box, help(),
-      h('p', { class: 'q-note' }, 'No private people. If it\'s someone you know, don\'t. Everybody gets 3 new pages a day.'), say,
+      h('p', { class: 'q-note' }, 'No private people. If it\'s someone you know, don\'t. Everybody gets 5 new pages a day.'), say,
       h('div', { class: 'q-row' }, h('button', {}, 'Save'),
         h('button', { type: 'button', class: 'q-plain', onclick: () => {
           look.replaceChildren(...own({ text: box.value.trim() || ' ' }).out.childNodes); look.hidden = false;
