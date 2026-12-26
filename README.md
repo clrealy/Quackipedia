@@ -14,7 +14,17 @@ Only the changed paragraph is stored. The rest of the page always comes fresh fr
 
 ## What isn't allowed
 
-Slurs, private info (phone numbers, addresses, emails), web links, and locked pages: people who are alive or died in the last ten years, and real tragedies. Those lock themselves, going by Wikipedia's categories. Everything else goes.
+Slurs, private info (phone numbers, addresses, emails) and web links. Everything else goes.
+
+Pages about real people (alive, or died in the last ten years) and real tragedies can be edited, but each edit needs an OK from the owner first. Those are found by Wikipedia's categories.
+
+## Keeping it from getting wrecked
+
+- The site is only files on GitHub Pages, so there's no server of ours to knock over.
+- One person gets 15 edits an hour and 3 new pages a day. The same page can't be made twice.
+- GitHub accounts younger than 3 days need an OK. So does everybody when there are more than 60 edits in an hour.
+
+The numbers are at the top of `bot/run.mjs`. None of this applies to the owner.
 
 ## Running the place
 
@@ -23,6 +33,9 @@ Slurs, private info (phone numbers, addresses, emails), web links, and locked pa
 | Undo an edit | Press History on the page, open the commit, revert it |
 | Reset a page | Delete its file in `edits/` |
 | Lock a page | Add its title to `bot/locked.json`: `["Duck"]` |
+| Let a waiting edit in, or not | Comment `ok` or `no` on its issue |
+| Take back everything one person did, and ban them | Actions > quack > Run workflow, type their name under wipe |
+| Look at every edit first | Set `mode` in `bot/settings.json` to `approve` (`closed` turns editing off, `open` is normal) |
 | Ban someone | Add their GitHub name to `bot/banned.json`, or block them on GitHub |
 | Block a word | `node bot/hash-word.mjs <word>`, then add what it prints to `site/js/words.mjs` |
 | Read reports | They're issues called `[report] Page name` |

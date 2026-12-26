@@ -5,9 +5,15 @@ on:
     branches: [main]
   issues:
     types: [opened]
+  issue_comment:            # the owner says ok or no
+    types: [created]
   schedule:
     - cron: '17 * * * *'   # edits that couldn't be checked get another try
   workflow_dispatch:
+    inputs:
+      wipe:
+        description: Take back everything by this GitHub user and ban them
+        required: false
 
 permissions:
   contents: write
@@ -21,7 +27,10 @@ concurrency:
 
 jobs:
   quack:
-    if: github.event_name != 'issues' || startsWith(github.event.issue.title, '[edit]')
+    if: >-
+      (github.event_name != 'issues' && github.event_name != 'issue_comment') ||
+      (startsWith(github.event.issue.title, '[edit]') &&
+      (github.event_name == 'issues' || contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -38,10 +47,12 @@ jobs:
         id: save
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          WIPE: ${{ inputs.wipe }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           before=$(git rev-parse HEAD)
+          [ -z "$WIPE" ] || node bot/wipe.mjs
           node bot/run.mjs
           [ "$before" = "$(git rev-parse HEAD)" ] || echo changed=yes >> "$GITHUB_OUTPUT"
       - name: Build

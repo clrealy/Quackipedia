@@ -4,7 +4,7 @@ export const MAX_TEXT = 6000;      // one paragraph's new text
 export const MAX_PAGE = 30000;     // a page that isn't on Wikipedia
 export const MAX_EDITS = 20;       // changes in one save
 
-/** Pages nobody gets to mess with, going by Wikipedia's categories: people
+/** Pages where an edit needs an OK first, going by Wikipedia's categories: people
  *  who are alive or died in the last ten years, and real tragedies. */
 export function offLimits(categories, year = new Date().getFullYear()) {
   const recent = y => y > year - 11 && y <= year + 1;

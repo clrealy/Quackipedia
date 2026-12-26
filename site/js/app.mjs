@@ -38,7 +38,7 @@ async function article(want) {
   want = cleanTitle(want.split('#')[0]);
   const mine = t => index.pages.find(p => p.title === t);
   const file = p => p ? fetch(`edits/${encodeURIComponent(slug(p.title))}.json?v=${encodeURIComponent(p.v)}`).then(r => r.ok ? r.json() : null) : null;
-  let hit = mine(want), body, items, title = want, locked = false, edits = null;
+  let hit = mine(want), body, items, title = want, locked = false, touchy = false, edits = null;
 
   if (hit?.own) {
     edits = await file(hit);
@@ -48,7 +48,7 @@ async function article(want) {
   } else {
     const r = await ask({ action: 'parse', page: want, prop: 'text|categories', redirects: '1', disableeditsection: '1', disablelimitreport: '1' });
     if (r.error) {
-      if (/missingtitle|invalidtitle|pagecannotexist/.test(r.error.code)) return missing(want);
+      if (/missingtitle|invalidtitle|pagecannotexist/.test(r.error.code)) return write(want);
       throw new Error('down');
     }
     title = r.parse.title;
@@ -57,19 +57,19 @@ async function article(want) {
       if (hit?.own) return article(title);
       history.replaceState(null, '', href(title, location.hash));
     }
-    locked = offLimits((r.parse.categories || []).map(c => c.category));
+    touchy = offLimits((r.parse.categories || []).map(c => c.category));
     body = h('div'); body.append(clean(r.parse.text));
     items = parts(body);
     if (hit) {
       edits = await file(hit);
-      for (const e of locked ? [] : edits?.edits || []) {
+      for (const e of edits?.edits || []) {
         const p = find(items, e);
         if (p) { apply(p, e.now); p.saved = e.now; p.key = e; }
       }
     }
   }
-  locked ||= index.locked.includes(title);
-  page = { title, own: !!hit?.own, list: items };
+  locked = index.locked.includes(title);
+  page = { title, touchy, own: !!hit?.own, list: items };
 
   body.className = 'q-body';
   const past = git(`commits/main/edits/${slug(title)}.json`);
@@ -80,7 +80,7 @@ async function article(want) {
     h('li', {}, h('a', { href: git('issues/new?' + new URLSearchParams({ title: `[report] ${title}`, body: 'What\'s wrong with this page?\n\n' })) }, 'Report it'))));
   $('q-tools').hidden = false;
   show(title, h('h1', {}, title), h('p', { class: 'q-from' }, 'From Quackipedia, the encyclopedia anyone can duck up'),
-    ...(locked ? [h('p', { class: 'q-seen' }, h('b', {}, 'This page is locked.'), ' I know you were gonna ruin this article. I see you.')] : []), body);
+    ...(touchy ? [h('p', { class: 'q-seen' }, 'I know you are gonna ruin this article. I see you.')] : []), body);
   contents(body);
   footer(title, !hit?.own);
   // Made-up facts stay out of search engines.
@@ -118,17 +118,37 @@ function contents(body) {
   if (!toc.parentNode) heads[0].before(toc);
 }
 
-function missing(title) {
-  const bad = badTitle(title);
-  const box = h('textarea', { rows: 12, id: 'q-new', placeholder: `**${title}** is a` });
+/** The form for a new page. Without a title it asks for one too. */
+function write(title = '') {
+  const bad = title && badTitle(title);
+  tabs([title ? 'New page' : 'Make a page']);
+  const name = h('input', { id: 'q-title', autocomplete: 'off', maxlength: 120, required: true });
+  const box = h('textarea', { rows: 12, id: 'q-new', required: true, placeholder: `**${title || 'It'}** is a` });
   const say = h('p', { class: 'q-bad', role: 'alert' });
-  tabs(['New page']);
-  show(title, h('h1', {}, title),
-    h('p', {}, bad || 'This page doesn\'t exist yet. You can write it.'),
-    ...(bad ? [] : [h('form', { class: 'q-write', onsubmit: e => {
-      e.preventDefault();
-      send({ page: title, text: box.value }, say);
-    } }, h('label', { for: 'q-new' }, 'The article'), box, help(), h('p', { class: 'q-note' }, 'No private people. If it\'s someone you know, don\'t.'), say, h('button', {}, 'Save'))]));
+  const look = h('div', { class: 'q-body q-look', hidden: true });
+  const save = async e => {
+    e.preventDefault();
+    say.textContent = '';
+    const t = title || cleanTitle(name.value);
+    const no = badTitle(t) || badSave({ page: t, text: box.value }, list);
+    if (no) { say.textContent = no; return; }
+    if (!title) {
+      const there = index.pages.some(p => p.title.toLowerCase() === t.toLowerCase()) ||
+        await ask({ action: 'query', titles: t }).then(r => !r.query?.pages?.[0]?.missing, () => false);
+      if (there) { say.replaceChildren('That page already exists. ', h('a', { href: href(t) }, `Go edit ${t}`)); return; }
+    }
+    send({ page: t, text: box.value }, say);
+  };
+  show(title || 'Make a page', h('h1', {}, title || 'Make a page'),
+    h('p', {}, bad || (title ? 'This page doesn\'t exist yet. You can write it.' : 'Write about anything that doesn\'t have a page yet.')),
+    ...(bad ? [] : [h('form', { class: 'q-write', onsubmit: save },
+      ...(title ? [] : [h('label', { for: 'q-title' }, 'Title'), name]),
+      h('label', { for: 'q-new' }, 'The article'), box, help(),
+      h('p', { class: 'q-note' }, 'No private people. If it\'s someone you know, don\'t. Everybody gets 3 new pages a day.'), say,
+      h('div', { class: 'q-row' }, h('button', {}, 'Save'),
+        h('button', { type: 'button', class: 'q-plain', onclick: () => {
+          look.replaceChildren(...own({ text: box.value.trim() || ' ' }).out.childNodes); look.hidden = false;
+        } }, 'Preview')), look)]));
   footer(title, false);
 }
 
@@ -165,11 +185,12 @@ async function front() {
   const box = h('section', {}, h('h2', {}, 'Today\'s article'));
   tabs(['Main page']);
   show('', h('div', { class: 'q-hello' }, h('h1', {}, 'Welcome to ', go('Quackipedia'), ','),
-      h('p', {}, 'the encyclopedia anyone can duck up. Say it ', h('i', {}, 'kwick-uh-PEE-dee-uh'), '.')),
+      h('p', {}, 'the encyclopedia anyone can duck up. Say it ', h('i', {}, 'kwack-uh-PEE-dee-uh'), '.')),
     h('div', { class: 'q-front' }, box,
       h('section', {}, h('h2', {}, 'Recently improved'), recentList(index.pages.slice(0, 10)),
         h('h2', {}, 'How to help'),
-        h('p', {}, 'Look something up, press Edit and click any part of the page. Good ones to start with: ', go('Duck'), ', ', go('Moon'), ', ', go('Bread'), ', ', go('Ohio'), '.'))));
+        h('p', {}, 'Look something up, press Edit and click any part of the page. Good ones to start with: ', go('Duck'), ', ', go('Moon'), ', ', go('Bread'), ', ', go('Ohio'), '.'),
+        h('p', {}, 'Got something new? ', h('a', { href: '?new=' }, 'Make a page'), '.'))));
   footer('', false);
   if (!pick) { box.append(h('p', {}, 'Nothing yet.')); return; }
   const f = await fetch(`edits/${slug(pick.title)}.json?v=${encodeURIComponent(pick.v)}`).then(r => r.json()).catch(() => null);
@@ -270,9 +291,11 @@ function send(save, say) {
   const body = `Press **Create** below to save this. It's on the page in about a minute.\n\n\`\`\`json\n${JSON.stringify(save, null, 1)}\n\`\`\`\n`;
   const url = b => git('issues/new?' + new URLSearchParams({ title: `[edit] ${save.page}`, body: b }));
   const long = url(body).length > 7500;       // GitHub refuses longer links
+  const slow = !save.text && page?.touchy;
   const link = h('a', { class: 'q-go', href: long ? url('') : url(body), target: '_blank', rel: 'noopener' }, 'Open GitHub');
   const kids = [h('h2', {}, 'One more step'),
-    h('p', {}, 'Edits are saved with GitHub, so you need an account there. ', long ? 'This one\'s big: copy it, open GitHub and paste it in the big box. Then press Create.' : 'It\'s all filled in already, just press Create.')];
+    h('p', {}, 'Edits are saved with GitHub, so you need an account there. ', long ? 'This one\'s big: copy it, open GitHub and paste it in the big box. Then press Create.' : 'It\'s all filled in already, just press Create.'),
+    ...(slow ? [h('p', {}, 'Edits to this page get a look before they show up.')] : [])];
   if (long) {
     const area = h('textarea', { rows: 5, readonly: true, 'aria-label': 'Your edit' });
     area.value = body;
@@ -300,6 +323,7 @@ try {
   else if (params.get('find')) { $('q-search').elements.find.value = params.get('find'); await search(params.get('find')); }
   else if (params.has('random')) await random();
   else if (params.has('recent')) recent();
+  else if (params.has('new')) write();
   else await front();
 } catch (e) {
   console.error(e);

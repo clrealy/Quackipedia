@@ -12,7 +12,7 @@ const all = createHash('sha256');
 for (const f of [...js, '_site/style.css']) all.update(fs.readFileSync(f));
 const tag = all.digest('hex').slice(0, 10);
 for (const f of js) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/(from '\.\/[\w-]+\.mjs)'/g, `$1?v=${tag}'`));
-fs.writeFileSync('_site/index.html', fs.readFileSync('_site/index.html', 'utf8').replace(/"(style\.css|js\/app\.mjs)"/g, `"$1?v=${tag}"`));
+fs.writeFileSync('_site/index.html', fs.readFileSync('_site/index.html', 'utf8').replace(/"(style\.css|icon\.svg|js\/app\.mjs)"/g, `"$1?v=${tag}"`));
 fs.mkdirSync('_site/edits', { recursive: true });
 const pages = [];
 for (const f of fs.readdirSync('edits').filter(f => f.endsWith('.json'))) {
