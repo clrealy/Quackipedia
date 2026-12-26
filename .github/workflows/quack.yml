@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -57,3 +57,10 @@ jobs:
       - uses: actions/deploy-pages@v5
         if: steps.build.outcome == 'success'
         id: deploy
+        continue-on-error: true
+      # GitHub sometimes says "try again later". So do that.
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - uses: actions/deploy-pages@v5
+        if: steps.deploy.outcome == 'failure'
+        id: again
