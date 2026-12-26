@@ -304,10 +304,51 @@ function send(save, say) {
     } }, 'Copy');
     kids.push(area, copy, ' ');
   }
-  link.addEventListener('click', () => { changes = new Map(); });
+  link.addEventListener('click', () => { done.close(); wait(save, slow); });
   kids.push(link, ' ', h('button', { type: 'button', class: 'q-plain', onclick: () => done.close() }, 'Close'));
   done.replaceChildren(...kids);
   done.showModal();
+}
+
+/** Watches for a save to land, then leaves the editor and shows the page.
+ *  Nothing is thrown away until it's really there. */
+let waiting = 0;
+function wait(save, slow) {
+  const me = ++waiting, since = Date.now();
+  const before = index.pages.find(p => p.title === save.page)?.v;
+  const back = h('button', { type: 'button', class: 'q-plain', onclick: () => {
+    waiting++;
+    if (page) drawBar(); else bar.hidden = true;
+  } }, 'Keep editing');
+  const say = h('span', { role: 'status' }, 'Press Create on GitHub. This page updates by itself when it\'s saved.');
+  bar.hidden = false;
+  bar.replaceChildren(say, back);
+
+  const landed = async () => {
+    const now = await fetch(`edits/index.json?t=${Date.now()}`, { cache: 'no-store' }).then(r => r.json());
+    const p = now.pages.find(x => x.title === save.page);
+    if (p?.v === before) return false;
+    if (!p || save.text !== undefined) return true;
+    const f = await fetch(`edits/${encodeURIComponent(slug(p.title))}.json?v=${encodeURIComponent(p.v)}`).then(r => r.json());
+    // Somebody else's edit can land first, so look for this one.
+    return save.edits.every(e => !e.now || e.now === e.was || (f.text !== undefined ? f.text.includes(e.now) : f.edits.some(x => x.was === e.was && x.now === e.now)));
+  };
+  let busy = false;
+  const look = async () => {
+    if (me !== waiting) { clearInterval(timer); document.removeEventListener('visibilitychange', look); return; }
+    if (busy || document.hidden) return;
+    busy = true;
+    if (await landed().catch(() => false) && me === waiting) {
+      changes = new Map();
+      clearInterval(timer);
+      if (save.text !== undefined) location.href = href(save.page); else location.reload();
+      return;
+    }
+    busy = false;
+    if (Date.now() - since > 18e4) say.replaceChildren(slow ? 'Still waiting for an OK. ' : 'It\'s not here yet. ', h('a', { href: git('issues?q=' + encodeURIComponent(`is:issue author:@me "[edit] ${save.page}"`)), target: '_blank', rel: 'noopener' }, 'See what GitHub says'));
+  };
+  const timer = setInterval(look, 6000);
+  document.addEventListener('visibilitychange', look);
 }
 
 // ---- start ------------------------------------------------------------
