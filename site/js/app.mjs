@@ -48,7 +48,10 @@ async function article(want) {
   } else {
     const r = await ask({ action: 'parse', page: want, prop: 'text|categories', redirects: '1', disableeditsection: '1', disablelimitreport: '1' });
     if (r.error) {
-      if (/missingtitle|invalidtitle|pagecannotexist/.test(r.error.code)) return write(want);
+      if (/missingtitle|invalidtitle|pagecannotexist/.test(r.error.code)) {
+        const called = index.pages.find(p => p.own && p.name?.toLowerCase() === want.toLowerCase());
+        return called ? article(called.title) : write(want);
+      }
       throw new Error('down');
     }
     title = r.parse.title;
@@ -79,7 +82,9 @@ async function article(want) {
   $('q-tools').replaceChildren(h('h2', {}, 'This page'), h('ul', {},
     h('li', {}, h('a', { href: git('issues/new?' + new URLSearchParams({ title: `[report] ${title}`, body: 'What\'s wrong with this page?\n\n' })) }, 'Report it'))));
   $('q-tools').hidden = false;
-  show(title, h('h1', {}, title), h('p', { class: 'q-from' }, 'From Quackipedia, the encyclopedia anyone can duck up'),
+  const top = h('h1', {}, hit?.name || title);
+  items.unshift({ el: top, was: title, now: hit?.name || title, name: true });
+  show(hit?.name || title, top, h('p', { class: 'q-from' }, 'From Quackipedia, the encyclopedia anyone can duck up'),
     ...(touchy ? [h('p', { class: 'q-seen' }, 'I know you are gonna ruin this article. I see you.')] : []), body);
   contents(body);
   footer(title, !hit?.own);
@@ -163,8 +168,8 @@ const help = () => h('p', { class: 'q-note' }, h('code', {}, '[[Duck]]'), ' link
 async function search(q) {
   q = q.trim();
   const low = q.toLowerCase();
-  const ours = index.pages.filter(p => p.title.toLowerCase().includes(low));
-  const exact = ours.find(p => p.title.toLowerCase() === low);
+  const ours = index.pages.filter(p => `${p.title}\n${p.name || ''}`.toLowerCase().includes(low));
+  const exact = ours.find(p => [p.title, p.name].some(t => t?.toLowerCase() === low));
   if (exact) return location.replace(href(exact.title));
   const r = await ask({ action: 'query', list: 'search', srsearch: q, srlimit: '20', srprop: 'snippet' });
   const theirs = r.query?.search || [];
@@ -172,7 +177,7 @@ async function search(q) {
   const text = s => new DOMParser().parseFromString(s, 'text/html').body.textContent;
   tabs(['Search']);
   show(q, h('h1', {}, 'Search'),
-    h('ul', { class: 'q-list' }, ...ours.map(p => h('li', {}, h('a', { href: href(p.title) }, p.title))),
+    h('ul', { class: 'q-list' }, ...ours.map(p => h('li', {}, h('a', { href: href(p.title) }, p.name || p.title))),
       ...theirs.filter(t => !ours.some(p => p.title === t.title)).map(t => h('li', {}, h('a', { href: href(t.title) }, t.title), h('span', {}, text(t.snippet))))),
     ...(badTitle(cleanTitle(q)) ? [] : [h('p', {}, 'Not here? ', h('a', { href: href(q) }, `Write "${cleanTitle(q)}"`), '.')]));
   footer('', false);
@@ -202,11 +207,11 @@ async function front() {
   const f = await fetch(`edits/${slug(pick.title)}.json?v=${encodeURIComponent(pick.v)}`).then(r => r.json()).catch(() => null);
   if (!f?.text) return;
   box.append(...own({ text: f.text.split(/\n{2,}/).filter(p => !p.startsWith('#')).slice(0, 3).join('\n\n') }).out.childNodes,
-    h('p', {}, h('a', { href: href(f.title) }, h('b', {}, `Read all about ${f.title}`))));
+    h('p', {}, h('a', { href: href(f.title) }, h('b', {}, `Read all about ${f.name || f.title}`))));
   box.querySelectorAll('.reference').forEach(x => x.remove());
 }
 
-const recentList = pages => pages.length ? h('ul', {}, ...pages.map(p => h('li', {}, h('a', { href: href(p.title) }, p.title),
+const recentList = pages => pages.length ? h('ul', {}, ...pages.map(p => h('li', {}, h('a', { href: href(p.title) }, p.name || p.title),
   ...(p.at ? [h('span', { class: 'q-when' }, new Date(p.at * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }))] : [])))) : h('p', {}, 'Nothing yet.');
 
 function recent() {
@@ -236,17 +241,18 @@ let opened = null;
 
 function open(p) {
   if (opened) return opened.box.querySelector('textarea').focus();
-  const start = p.own ? p.now ?? p.was : p.now ?? toMarkup(p.el);
+  const start = p.name ? p.now : p.own ? p.now ?? p.was : p.now ?? toMarkup(p.el);
   const area = h('textarea', { 'aria-label': 'New text' });
   area.value = start;
   const say = h('p', { class: 'q-bad', role: 'alert' });
   const close = () => { box.remove(); opened = null; p.el.hidden = p.now === ''; drawBar(); };
   const keep = text => {
-    text = text.replace(/\r/g, '').trim();
+    text = p.name ? text.replace(/\s+/g, ' ').trim() : text.replace(/\r/g, '').trim();
     if (text !== start.trim()) {
-      const bad = badSave({ page: page.title, edits: [edit(p, text)] }, list);
-      const put = () => { apply(p, text); changes.set(p, text); };
-      if (bad) { flag(say, bad, { page: page.title, edits: [edit(p, text)] }, () => { put(); close(); }); return; }
+      const one = p.name ? { page: page.title, name: text } : { page: page.title, edits: [edit(p, text)] };
+      const bad = badSave(one, list);
+      const put = () => { if (p.name) p.el.textContent = p.now = text; else apply(p, text); changes.set(p, text); };
+      if (bad) { flag(say, bad, one, () => { put(); close(); }); return; }
       put();
     }
     close();
@@ -258,7 +264,7 @@ function open(p) {
   } }, area, say, h('div', { class: 'q-row' },
     h('button', { type: 'button', onclick: () => keep(area.value) }, 'Done'),
     h('button', { type: 'button', class: 'q-plain', onclick: close }, 'Cancel'),
-    h('button', { type: 'button', class: 'q-plain', onclick: () => keep('') }, 'Delete it')), help());
+    ...(p.name ? [] : [h('button', { type: 'button', class: 'q-plain', onclick: () => keep('') }, 'Delete it')])), ...(p.name ? [] : [help()]));
   opened = { p, box };
   if (/^(td|th|caption|li|dd|dt|figcaption)$/.test(p.el.localName)) {
     // These can't have a box next to them, so it goes after the whole table or list.
@@ -281,7 +287,10 @@ function drawBar() {
   bar.hidden = false;
   bar.replaceChildren(
     h('span', {}, opened ? 'Press Done when you\'re happy with it' : n ? `${n} change${n === 1 ? '' : 's'}` : 'Click any part of the page to change it'),
-    h('button', { type: 'button', disabled: !n || !!opened, onclick: () => send({ page: page.title, edits: [...changes].map(([p, t]) => edit(p, t)) }) }, 'Save'),
+    h('button', { type: 'button', disabled: !n || !!opened, onclick: () => {
+      const top = [...changes].find(([p]) => p.name), rest = [...changes].filter(([p]) => !p.name);
+      send({ page: page.title, ...(top ? { name: top[1] } : {}), ...(rest.length ? { edits: rest.map(([p, t]) => edit(p, t)) } : {}) });
+    } }, 'Save'),
     h('button', { type: 'button', class: 'q-plain', onclick: () => { if (!n || confirm('Throw your changes away?')) { changes = new Map(); location.reload(); } } }, 'Stop editing'));
 }
 
@@ -336,6 +345,8 @@ function wait(save, slow) {
     const p = now.pages.find(x => x.title === save.page);
     if (p?.v === before) return false;
     if (!p || save.text !== undefined) return true;
+    if (save.name !== undefined && (p.name || p.title) !== save.name) return false;
+    if (!save.edits) return true;
     const f = await fetch(`edits/${encodeURIComponent(slug(p.title))}.json?v=${encodeURIComponent(p.v)}`).then(r => r.json());
     // Somebody else's edit can land first, so look for this one.
     return save.edits.every(e => !e.now || e.now === e.was || (f.text !== undefined ? f.text.includes(e.now) : f.edits.some(x => x.was === e.was && x.now === e.now)));

@@ -123,6 +123,13 @@ export function badSave(save, list, force = false) {
     if (save.text.length > MAX_PAGE) return 'That page is too long.';
     return badText(save.text, '', list, force);
   }
+  if (save.name !== undefined) {
+    if (typeof save.name !== 'string' || !squash(save.name)) return 'The page needs a title.';
+    if (save.name.length > 150) return 'That title is too long.';
+    const n = badText(save.name, save.page, list, force);
+    if (n) return n;
+    if (save.edits === undefined) return '';
+  }
   if (!Array.isArray(save.edits) || !save.edits.length) return 'Nothing was changed.';
   if (save.edits.length > MAX_EDITS) return `That's too many changes at once. ${MAX_EDITS} is the most.`;
   for (const e of save.edits) {
@@ -149,9 +156,15 @@ export function merge(file, save) {
     if (file) return 'Somebody already made that page. Open it and edit it there.';
     return { title: save.page, text: save.text.trim() };
   }
+  // The name is only what the page is called on top. Its address stays.
+  if (save.name !== undefined) {
+    const { name, ...rest } = file || { title: save.page, edits: [] };
+    file = squash(save.name) === save.page ? rest : { title: rest.title, name: squash(save.name), ...rest };
+  }
+  const changes = save.edits || [];
   if (file?.text !== undefined) {
     const paras = file.text.split(/\n{2,}/);
-    for (const e of save.edits) {
+    for (const e of changes) {
       let seen = 0;
       const i = paras.findIndex(p => p === e.was && seen++ === (e.n || 0));
       if (i < 0) return 'Somebody changed that part while you were editing. Reload the page and try again.';
@@ -163,12 +176,12 @@ export function merge(file, save) {
     return { ...file, text };
   }
   const edits = [...(file?.edits || [])];
-  for (const e of save.edits) {
+  for (const e of changes) {
     const i = edits.findIndex(x => x.was === e.was && (x.n || 0) === (e.n || 0));
     const same = e.now.trim() === e.was;
     const entry = { was: e.was, ...(e.n ? { n: e.n } : {}), now: e.now.trim() };
     if (i >= 0) edits.splice(i, 1, ...(same ? [] : [entry]));
     else if (!same) edits.push(entry);
   }
-  return edits.length ? { title: save.page, edits } : null;
+  return edits.length || file?.name ? { title: save.page, ...(file?.name ? { name: file.name } : {}), edits } : null;
 }

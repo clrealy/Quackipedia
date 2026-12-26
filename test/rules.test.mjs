@@ -37,6 +37,17 @@ test('broken saves', () => {
   assert.equal(readSave('hi'), null); assert.equal(readSave('```json\n{oops\n```'), null);
   assert.deepEqual(readSave('x\r\n```json\r\n{"page":"A"}\r\n```'), { page: 'A' });
 });
+test('titles', () => {
+  const own = { title: 'Game (VR)', text: 'a' };
+  const f = merge(own, { page: 'Game (VR)', name: 'Game' });
+  assert.deepEqual(f, { title: 'Game (VR)', name: 'Game', text: 'a' });
+  assert.deepEqual(merge(f, { page: 'Game (VR)', name: 'Game (VR)' }), own);
+  assert.deepEqual(merge(null, { page: 'Duck', name: 'Quack' }), { title: 'Duck', name: 'Quack', edits: [] });
+  assert.equal(merge({ title: 'Duck', name: 'Quack', edits: [] }, { page: 'Duck', name: 'Duck' }), null);
+  assert.equal(merge({ title: 'Duck', name: 'Quack', edits: [] }, save('x')).name, 'Quack');
+  assert.equal(badSave({ page: 'Duck', name: 'Quack' }, list), '');
+  for (const n of ['', ' ', 5, 'x'.repeat(200), 'blorp']) assert.notEqual(badSave({ page: 'Duck', name: n }, list), '', n);
+});
 test('links to websites', () => {
   assert.equal(badText('see [the site](https://a.example/x?y=1)', '', list), '');
   assert.match(badText('see [paypal.com](https://a.example)', '', list), /go like this/);
