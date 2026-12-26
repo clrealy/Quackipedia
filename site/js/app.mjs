@@ -1,4 +1,4 @@
-import { MAX_EDITS, badSave, badTitle, cleanTitle, slug } from './common.mjs';
+import { MAX_EDITS, badSave, badTitle, cleanTitle, offLimits, slug } from './common.mjs';
 import list from './words.mjs';
 import { apply, clean, h, href, own, parts, toMarkup } from './render.mjs';
 
@@ -57,7 +57,7 @@ async function article(want) {
       if (hit?.own) return article(title);
       history.replaceState(null, '', href(title, location.hash));
     }
-    locked = (r.parse.categories || []).some(c => /^(Possibly_)?living_people$/i.test(c.category));
+    locked = offLimits((r.parse.categories || []).map(c => c.category));
     body = h('div'); body.append(clean(r.parse.text));
     items = parts(body);
     if (hit) {
@@ -79,7 +79,8 @@ async function article(want) {
   $('q-tools').replaceChildren(h('h2', {}, 'This page'), h('ul', {},
     h('li', {}, h('a', { href: git('issues/new?' + new URLSearchParams({ title: `[report] ${title}`, body: 'What\'s wrong with this page?\n\n' })) }, 'Report it'))));
   $('q-tools').hidden = false;
-  show(title, h('h1', {}, title), h('p', { class: 'q-from' }, 'From Quackipedia, the encyclopedia anyone can duck up'), body);
+  show(title, h('h1', {}, title), h('p', { class: 'q-from' }, 'From Quackipedia, the encyclopedia anyone can duck up'),
+    ...(locked ? [h('p', { class: 'q-seen' }, h('b', {}, 'This page is locked.'), ' I know you were gonna ruin this article. I see you.')] : []), body);
   contents(body);
   footer(title, !hit?.own);
   // Made-up facts stay out of search engines.

@@ -4,6 +4,22 @@ export const MAX_TEXT = 6000;      // one paragraph's new text
 export const MAX_PAGE = 30000;     // a page that isn't on Wikipedia
 export const MAX_EDITS = 20;       // changes in one save
 
+/** Pages nobody gets to mess with, going by Wikipedia's categories: people
+ *  who are alive or died in the last ten years, and real tragedies. */
+export function offLimits(categories, year = new Date().getFullYear()) {
+  const recent = y => y > year - 11 && y <= year + 1;
+  return categories.some(c => {
+    c = String(c).replace(/^Category:/, '').replace(/_/g, ' ');
+    if (/^(possibly )?living people$/i.test(c)) return true;
+    const died = /^(\d{4}) deaths$/.exec(c);
+    if (died) return recent(+died[1]);
+    if (/fiction|films?\b|novels?\b|songs?\b|albums?\b|games?\b|television|episodes?\b|plays?\b|comics/i.test(c)) return false;
+    if (/genocide|holocaust|massacre|mass murder|mass shooting|school shooting|suicide|child abuse|sexual abuse|lynching/i.test(c)) return true;
+    const y = /\b(\d{4})\b/.exec(c);
+    return !!y && recent(+y[1]) && /murder|crimes|shooting|terror|assassinat|killing|disasters|accidents|attacks/i.test(c);
+  });
+}
+
 /** "john_smith " -> "John smith", the way Wikipedia writes titles. */
 export function cleanTitle(t) {
   t = String(t ?? '').normalize('NFC').replace(/[_\s]+/g, ' ').trim();

@@ -58,7 +58,7 @@ test('issues become commits', async () => {
   const duck = JSON.parse(fs.readFileSync(path.join(dir, 'edits/Duck.json')));
   assert.deepEqual(duck, { title: 'Duck', edits: [{ was: 'A duck is a bird.', now: 'A duck is a toaster.' }, { was: 'They quack.', now: 'They moo.' }] });
   assert.match(fs.readFileSync(path.join(dir, 'edits/John.json'), 'utf8'), /two\*\* ducks/);
-  assert.match(said[2], /living person/); assert.match(said[3], /can't edit/); assert.match(said[7], /couldn't find/);
+  assert.match(said[2], /page is locked/); assert.match(said[3], /can't edit/); assert.match(said[7], /couldn't find/);
   assert.equal(said[6], undefined); assert.equal(said[8], undefined, 'waits when Wikipedia is down');
   assert.deepEqual(closed, { 1: 'completed', 2: 'not_planned', 3: 'not_planned', 4: 'completed', 5: 'completed', 7: 'not_planned', 9: 'completed' });
   assert.ok(!execFileSync('find', [dir, '-name', 'pwned'], { encoding: 'utf8' }));

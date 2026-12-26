@@ -3,7 +3,7 @@
 // queued run gets replaced by a newer one.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { badSave, cleanTitle, merge, readSave, slug } from '../site/js/common.mjs';
+import { badSave, cleanTitle, merge, offLimits, readSave, slug } from '../site/js/common.mjs';
 import list from '../site/js/words.mjs';
 
 const REPO = process.env.GITHUB_REPOSITORY;
@@ -25,15 +25,14 @@ async function gh(path, method = 'GET', body) {
 
 /** What Wikipedia knows about a title. Throws when it can't be asked. */
 async function wiki(title) {
-  const q = new URLSearchParams({ action: 'query', prop: 'categories', redirects: '1', format: 'json', formatversion: '2', titles: title,
-    clcategories: 'Category:Living people|Category:Possibly living people' });
+  const q = new URLSearchParams({ action: 'query', prop: 'categories', redirects: '1', format: 'json', formatversion: '2', titles: title, cllimit: 'max' });
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(`${WIKI}?${q}`, { headers: { 'user-agent': `Quackipedia (https://github.com/${REPO})` } });
       if (!r.ok) throw new Error(`Wikipedia said ${r.status}`);
       const p = (await r.json()).query?.pages?.[0];
       if (!p) throw new Error('Wikipedia sent something odd');
-      return { title: p.title, missing: !!p.missing || !!p.invalid, living: !!p.categories?.length };
+      return { title: p.title, missing: !!p.missing || !!p.invalid, locked: offLimits((p.categories || []).map(c => c.title)) };
     } catch (e) {
       if (i >= 3) throw e;
       await sleep((process.env.QUACK_FAST ? 1 : 4000) * 2 ** i);
@@ -52,7 +51,7 @@ async function judge(issue) {
   let file = fs.existsSync(path()) ? JSON.parse(fs.readFileSync(path(), 'utf8')) : null;
   if (file?.text === undefined) {
     const w = await wiki(save.page);
-    if (w.living) return { no: 'That page is about a living person, so it\'s locked.' };
+    if (w.locked) return { no: 'That page is locked. I know you were gonna ruin this article. I see you.' };
     if (save.text !== undefined && !w.missing) return { no: 'That page already exists. Open it and edit it there.' };
     if (save.text === undefined) {
       if (w.missing) return { no: 'That page doesn\'t exist.' };

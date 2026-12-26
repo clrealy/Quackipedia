@@ -97,3 +97,4 @@ dialog{border:1px solid var(--edge);border-radius:2px;background:var(--page);col
   .q-note,.reflist,.references,figure{font-size:14px}
   #q-bar{flex-wrap:wrap}#q-bar span{flex-basis:100%;text-align:center}
 }
+.q-seen{border:1px solid var(--edge);background:var(--head);padding:8px 12px!important}

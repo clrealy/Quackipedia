@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { badSave, badText, badTitle, hash, merge, readSave, slug, words } from '../site/js/common.mjs';
+import { badSave, badText, badTitle, hash, merge, offLimits, readSave, slug, words } from '../site/js/common.mjs';
 
 const list = new Set(['blorp', 'zonk'].map(hash));       // stand-ins for real slurs
 const save = (now, was = 'A duck is a bird.') => ({ page: 'Duck', edits: [{ was, now }] });
@@ -34,6 +34,13 @@ test('broken saves', () => {
     assert.notEqual(badSave(s, list), '', JSON.stringify(s));
   assert.equal(readSave('hi'), null); assert.equal(readSave('```json\n{oops\n```'), null);
   assert.deepEqual(readSave('x\r\n```json\r\n{"page":"A"}\r\n```'), { page: 'A' });
+});
+test('pages that are off limits', () => {
+  const y = 2026;
+  for (const c of ['Living_people', 'Category:Living people', '2025 deaths', '2025 murders in the United States', 'School shootings in Ohio', 'Genocides in Africa', 'September 2025 crimes'])
+    assert.ok(offLimits([c], y), c);
+  for (const c of ['1674 deaths', '1994 deaths', 'Ducks', 'Murder in fiction', 'Films about genocide', '1888 murders in the United Kingdom', '2025 films', 'Mass media'])
+    assert.ok(!offLimits([c], y), c);
 });
 test('merging', () => {
   let f = merge(null, save('one'));

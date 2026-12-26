@@ -14,7 +14,7 @@ Only the changed paragraph is stored. The rest of the page always comes fresh fr
 
 ## What isn't allowed
 
-Slurs, private info (phone numbers, addresses, emails), web links, and pages about living people. Everything else goes.
+Slurs, private info (phone numbers, addresses, emails), web links, and locked pages: people who are alive or died in the last ten years, and real tragedies. Those lock themselves, going by Wikipedia's categories. Everything else goes.
 
 ## Running the place
 
