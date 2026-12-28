@@ -14,9 +14,9 @@ Only the changed paragraph is stored. The rest of the page always comes fresh fr
 
 ## What isn't allowed
 
-Slurs, private info (phone numbers, addresses, emails) unless the owner says ok. Everything else goes.
+Slurs, private info (phone numbers, addresses, emails) unless the duck says ok. Everything else goes.
 
-Pages about real people (alive, or died in the last ten years) and real tragedies can be edited, but each edit needs an OK from me first. Those are found by Wikipedia's categories.
+Pages about real people (alive, or died in the last ten years) and real tragedies can be edited, but each edit needs an OK from the duck first. Those are found by Wikipedia's categories.
 
 ## Keeping it from getting wrecked
 
